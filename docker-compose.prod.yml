@@ -1,0 +1,53 @@
+version: '3.9'
+services:
+  mongo:
+    image: mongo:6
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: billing
+    networks:
+      - app-network
+    # Security: Remove port exposure in production or restrict to localhost
+    # ports:
+    #   - '127.0.0.1:27017:27017'
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: npm start
+    env_file:
+      - ./backend/.env
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    networks:
+      - app-network
+    environment:
+      - NODE_ENV=production
+    # Expose only internally, use reverse proxy
+    # ports:
+    #   - '4000:4000'
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    depends_on:
+      - api
+    networks:
+      - app-network
+
+volumes:
+  mongo-data:
+
+networks:
+  app-network:
+    driver: bridge
+
