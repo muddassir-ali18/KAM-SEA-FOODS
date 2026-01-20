@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
@@ -8,12 +9,11 @@ export default function CustomersPage() {
   const [importing, setImporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editingCell, setEditingCell] = useState(null); // { rowId, field }
-  const [editValue, setEditValue] = useState('');
-  const [saving, setSaving] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerInvoices, setCustomerInvoices] = useState([]);
   const [loadingInvoices, setLoadingInvoices] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
   const fileInputRef = useRef(null);
 
   const load = async () => {
@@ -99,188 +99,18 @@ export default function CustomersPage() {
     }
   };
 
-  const startEditing = (rowId, field, currentValue) => {
-    setEditingCell({ rowId, field });
-    // For financial fields, show the numeric value without currency formatting
-    if (['previousBalance', 'todaysPurchase', 'total', 'receivedAmount', 'balance'].includes(field)) {
-      const numValue = typeof currentValue === 'number' ? currentValue : parseFloat(String(currentValue || '0').replace(/[₹,\s]/g, '')) || 0;
-      setEditValue(numValue.toString());
-    } else {
-      setEditValue(currentValue || '');
-    }
-    setTimeout(() => {
-      const input = document.querySelector(`input[data-cell-id="${rowId}-${field}"]`);
-      if (input) {
-        input.focus();
-        input.select();
-      }
-    }, 0);
-  };
 
-
-  const cancelEditing = () => {
-    setEditingCell(null);
-    setEditValue('');
-  };
-
-  const saveCell = async (rowId, field) => {
-    if (saving) return;
-    
-    setSaving(true);
-    try {
-      const customer = customers.find(c => c._id === rowId);
-      if (!customer) return;
-
-      const updateData = {
-        name: customer.name,
-        contacts: {
-          email: customer.contacts?.email || '',
-          phone: customer.contacts?.phone || ''
-        },
-        billingAddress: customer.billingAddress || '',
-        notes: customer.notes || ''
-      };
-
-      // Get current values (use manual if set, otherwise use calculated)
-      const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined 
-        ? customer.manualTotal 
-        : customer.total || 0;
-      const currentReceivedAmount = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined 
-        ? customer.manualReceivedAmount 
-        : customer.receivedAmount || 0;
-
-      if (field === 'name') {
-        updateData.name = editValue.trim();
-      } else if (field === 'email') {
-        updateData.contacts.email = editValue.trim();
-      } else if (field === 'phone') {
-        updateData.contacts.phone = editValue.trim();
-      } else if (field === 'billingAddress') {
-        updateData.billingAddress = editValue.trim();
-      } else if (field === 'notes') {
-        updateData.notes = editValue.trim();
-      } else if (field === 'previousBalance') {
-        const numValue = parseFloat(editValue) || 0;
-        updateData.manualPreviousBalance = numValue;
-      } else if (field === 'todaysPurchase') {
-        const numValue = parseFloat(editValue) || 0;
-        updateData.manualTodaysPurchase = numValue;
-      } else if (field === 'total') {
-        const numValue = parseFloat(editValue) || 0;
-        updateData.manualTotal = numValue;
-        // Recalculate balance: Balance = Total - Received Amount
-        const newReceivedAmount = currentReceivedAmount;
-        updateData.manualBalance = Math.max(numValue - newReceivedAmount, 0);
-      } else if (field === 'receivedAmount') {
-        const numValue = parseFloat(editValue) || 0;
-        updateData.manualReceivedAmount = numValue;
-        // Automatically recalculate balance: Balance = Total - Received Amount
-        const newTotal = currentTotal;
-        updateData.manualBalance = Math.max(newTotal - numValue, 0);
-      } else if (field === 'balance') {
-        const numValue = parseFloat(editValue) || 0;
-        updateData.manualBalance = numValue;
-      }
-
-      await api.put(`/customers/${rowId}`, updateData);
-      setEditingCell(null);
-      setEditValue('');
-      load(); // Reload to get updated data
-    } catch (err) {
-      alert('Error saving: ' + (err.response?.data?.message || err.message));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleKeyDown = (e, rowId, field) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      saveCell(rowId, field);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      cancelEditing();
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      saveCell(rowId, field);
-      // Move to next cell (same field, next row)
-      const currentIndex = customers.findIndex(c => c._id === rowId);
-      const nextCustomer = customers[currentIndex + 1];
-      if (nextCustomer) {
-        setTimeout(() => {
-          const fields = ['name', 'email', 'phone', 'billingAddress', 'notes', 'previousBalance', 'todaysPurchase', 'total', 'receivedAmount', 'balance'];
-          const currentFieldIndex = fields.indexOf(field);
-          if (currentFieldIndex >= 0) {
-            const nextField = fields[currentFieldIndex];
-            let nextValue;
-            if (nextField === 'name') {
-              nextValue = nextCustomer.name;
-            } else if (nextField === 'email') {
-              nextValue = nextCustomer.contacts?.email;
-            } else if (nextField === 'phone') {
-              nextValue = nextCustomer.contacts?.phone;
-            } else if (nextField === 'billingAddress') {
-              nextValue = nextCustomer.billingAddress;
-            } else if (nextField === 'notes') {
-              nextValue = nextCustomer.notes;
-            } else {
-              nextValue = nextCustomer[nextField] || 0;
-            }
-            startEditing(nextCustomer._id, nextField, nextValue);
-          }
-        }, 100);
-      }
-    } else if (e.key === 'ArrowRight' && !e.shiftKey) {
-      // Move to next column
-      e.preventDefault();
-      const fields = ['name', 'email', 'phone', 'previousBalance', 'todaysPurchase', 'total', 'receivedAmount', 'balance'];
-      const currentFieldIndex = fields.indexOf(field);
-      if (currentFieldIndex < fields.length - 1) {
-        saveCell(rowId, field);
-        const nextField = fields[currentFieldIndex + 1];
-        const customer = customers.find(c => c._id === rowId);
-        let nextValue;
-        if (nextField === 'name') {
-          nextValue = customer.name;
-        } else if (nextField === 'email') {
-          nextValue = customer.contacts?.email;
-        } else if (nextField === 'phone') {
-          nextValue = customer.contacts?.phone;
-        } else if (nextField === 'billingAddress') {
-          nextValue = customer.billingAddress;
-        } else if (nextField === 'notes') {
-          nextValue = customer.notes;
-        } else {
-          nextValue = customer[nextField] || 0;
-        }
-        setTimeout(() => startEditing(rowId, nextField, nextValue), 100);
-      }
-    } else if (e.key === 'ArrowLeft' && !e.shiftKey) {
-      // Move to previous column
-      e.preventDefault();
-      const fields = ['name', 'email', 'phone', 'previousBalance', 'todaysPurchase', 'total', 'receivedAmount', 'balance'];
-      const currentFieldIndex = fields.indexOf(field);
-      if (currentFieldIndex > 0) {
-        saveCell(rowId, field);
-        const nextField = fields[currentFieldIndex - 1];
-        const customer = customers.find(c => c._id === rowId);
-        let nextValue;
-        if (nextField === 'name') {
-          nextValue = customer.name;
-        } else if (nextField === 'email') {
-          nextValue = customer.contacts?.email;
-        } else if (nextField === 'phone') {
-          nextValue = customer.contacts?.phone;
-        } else if (nextField === 'billingAddress') {
-          nextValue = customer.billingAddress;
-        } else if (nextField === 'notes') {
-          nextValue = customer.notes;
-        } else {
-          nextValue = customer[nextField] || 0;
-        }
-        setTimeout(() => startEditing(rowId, nextField, nextValue), 100);
-      }
-    }
+  const handlePrintPreview = () => {
+    const printData = customers.map(c => ({
+      Name: c.name,
+      Phone: c.contacts?.phone || '',
+      'Previous Balance': c.previousBalance || 0,
+      'Today\'s Purchase': c.todaysPurchase || 0,
+      'Total': c.total || 0,
+      'Received Amount': c.receivedAmount || 0,
+      'Balance': c.balance || 0
+    }));
+    printPreview(printData, 'Customers');
   };
 
   const handleExport = () => {
@@ -334,6 +164,18 @@ export default function CustomersPage() {
     }
   };
 
+  // Filter customers based on search term
+  const filteredCustomers = customers.filter(c => {
+    if (!searchTerm) return true;
+    const search = searchTerm.toLowerCase();
+    return (
+      (c.name || '').toLowerCase().includes(search) ||
+      (c.contacts?.email || '').toLowerCase().includes(search) ||
+      (c.contacts?.phone || '').toLowerCase().includes(search) ||
+      (c.billingAddress || '').toLowerCase().includes(search)
+    );
+  });
+
   // Calculate summary statistics
   const summary = customers.reduce((acc, c) => {
     acc.totalCustomers += 1;
@@ -363,18 +205,30 @@ export default function CustomersPage() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', padding: '1.5rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      <style>{`
+        @keyframes slideDown {
+          from {
+            opacity: 0;
+            transform: translateY(-20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+      `}</style>
       {/* Header Section */}
       <div>
         <div style={{ 
           display: 'flex', 
           justifyContent: 'space-between', 
-          alignItems: 'center',
+          alignItems: 'flex-end',
           marginBottom: '2rem',
           flexWrap: 'wrap',
           gap: '1rem'
         }}>
-          <div>
+          <div style={{ flex: 1, minWidth: '200px' }}>
             <h1 style={{ 
               margin: 0, 
               fontSize: '2.5rem', 
@@ -391,12 +245,9 @@ export default function CustomersPage() {
               Manage customer information and financial records
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button className="btn secondary" onClick={() => downloadTemplate('customers')}>
-              📥 Template
-            </button>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <label className="btn secondary" style={{ cursor: 'pointer', margin: 0 }}>
-              {importing ? 'Importing...' : '📤 Import'}
+              {importing ? 'Importing...' : ' Import'}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -406,9 +257,14 @@ export default function CustomersPage() {
                 style={{ display: 'none' }}
               />
             </label>
-            <button className="btn secondary" onClick={handleExport}>
-              📊 Excel
-            </button>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button className="btn secondary" onClick={handlePrintPreview} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                 Print Preview
+              </button>
+              <button className="btn secondary" onClick={handleExport} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                 Save as Excel
+              </button>
+            </div>
           </div>
         </div>
 
@@ -481,43 +337,153 @@ export default function CustomersPage() {
         </div>
       )}
 
+      {/* Search and Add Customer Section */}
       <div style={{ 
-        display: 'grid', 
-        gridTemplateColumns: '350px 1fr', 
-        gap: '2rem', 
-        alignItems: 'start'
+        display: 'flex', 
+        flexDirection: 'column',
+        gap: '1.5rem'
       }}>
-        {/* Left: Add Customer Form */}
-        <div className="card" style={{ 
-          position: 'sticky', 
-          top: '1.5rem', 
-          height: 'fit-content',
-          background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-          border: '1px solid rgba(226, 232, 240, 0.1)',
-          borderRadius: '16px',
-          padding: '2rem',
-          boxShadow: '0 25px 50px rgba(0, 0, 0, 0.3)'
+        {/* Search Bar and Add Button */}
+        <div style={{
+          display: 'flex',
+          gap: '1rem',
+          alignItems: 'center',
+          flexWrap: 'wrap'
         }}>
-          <h2 style={{ 
-            margin: '0 0 1.5rem 0',
-            fontSize: '1.5rem',
-            fontWeight: '700',
-            color: '#f8fafc',
-            borderBottom: '2px solid rgba(226, 232, 240, 0.12)',
-            paddingBottom: '0.75rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
+          <div style={{ flex: 1, minWidth: '300px', position: 'relative' }}>
+            <input
+              type="text"
+              placeholder=" Search customers by name, email, phone, or address..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '0.875rem 1rem 0.875rem 3rem',
+                paddingRight: searchTerm ? '3rem' : '1rem',
+                borderRadius: '12px',
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(226, 232, 240, 0.2)',
+                color: '#e2e8f0',
+                fontSize: '0.95rem',
+                transition: 'all 0.2s ease'
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#22d3ee';
+                e.target.style.background = 'rgba(255, 255, 255, 0.1)';
+                e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = 'rgba(226, 232, 240, 0.2)';
+                e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                e.target.style.boxShadow = 'none';
+              }}
+            />
+            <span style={{
+              position: 'absolute',
+              left: '1rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: '#94a3b8',
+              fontSize: '1.1rem',
+              pointerEvents: 'none'
+            }}>🔍</span>
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                style={{
+                  position: 'absolute',
+                  right: '0.75rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'rgba(239, 68, 68, 0.2)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  borderRadius: '6px',
+                  width: '24px',
+                  height: '24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: '#fca5a5',
+                  fontSize: '0.875rem',
+                  padding: 0,
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.background = 'rgba(239, 68, 68, 0.3)';
+                  e.target.style.borderColor = 'rgba(239, 68, 68, 0.5)';
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.background = 'rgba(239, 68, 68, 0.2)';
+                  e.target.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+                }}
+                title="Clear search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="btn"
+            style={{
+              background: showAddForm ? 'linear-gradient(90deg, #1d4ed8, #1e40af)' : 'linear-gradient(90deg, #2563eb, #22d3ee)',
+              border: 'none',
+              padding: '0.875rem 1.75rem',
+              borderRadius: '12px',
+              fontWeight: '600',
+              fontSize: '0.95rem',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              whiteSpace: 'nowrap'
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.transform = 'translateY(-2px)';
+              e.target.style.boxShadow = '0 6px 12px rgba(37, 99, 235, 0.35)';
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.transform = 'translateY(0)';
+              e.target.style.boxShadow = '0 4px 6px rgba(37, 99, 235, 0.25)';
+            }}
+          >
+            {showAddForm ? '✕ Close Form' : '✨ Add New Customer'}
+          </button>
+        </div>
+
+        {/* Add Customer Form - Collapsible */}
+        {showAddForm && (
+          <div className="card" style={{ 
+            width: '100%',
+            background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(34, 211, 238, 0.05) 100%)',
+            border: '2px solid rgba(37, 99, 235, 0.2)',
+            borderRadius: '16px',
+            padding: '2.5rem',
+            boxShadow: '0 20px 40px rgba(37, 99, 235, 0.2)',
+            animation: 'slideDown 0.3s ease-out'
           }}>
-            <span style={{ 
-              width: '4px', 
-              height: '24px', 
-              background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
-              borderRadius: '2px',
-              display: 'inline-block'
-            }}></span>
-            Add Customer
-          </h2>
+            <h2 style={{ 
+              margin: '0 0 2rem 0',
+              fontSize: '1.75rem',
+              fontWeight: '800',
+              color: '#e2e8f0',
+              borderBottom: '2px solid rgba(226, 232, 240, 0.2)',
+              paddingBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem'
+            }}>
+              <span style={{ 
+                width: '5px', 
+                height: '28px', 
+                background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
+                borderRadius: '3px',
+                display: 'inline-block'
+              }}></span>
+              Add New Customer
+            </h2>
           <form style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }} onSubmit={submit}>
             <div>
               <label style={{ 
@@ -531,7 +497,7 @@ export default function CustomersPage() {
               </label>
               <input 
                 value={form.name} 
-                onChange={(e) => setForm({ ...form, name: e.target.value })} 
+                onChange={(e) => setForm({ ...form, name: e.target.value.toUpperCase() })} 
                 required
                 style={{ 
                   width: '100%', 
@@ -541,7 +507,8 @@ export default function CustomersPage() {
                   border: '1px solid rgba(226, 232, 240, 0.12)',
                   color: '#e2e8f0',
                   fontSize: '0.95rem',
-                  transition: 'all 0.2s ease'
+                  transition: 'all 0.2s ease',
+                  textTransform: 'uppercase'
                 }}
                 onFocus={(e) => {
                   e.target.style.borderColor = '#22d3ee';
@@ -727,13 +694,17 @@ export default function CustomersPage() {
                 e.target.style.boxShadow = '0 4px 6px rgba(37, 99, 235, 0.25)';
               }}
             >
-              ✨ Add Customer
+               Add Customer
             </button>
           </form>
         </div>
-        {/* Right: Customers Table */}
+        )}
+
+        {/* Customer Records Table - Full Width Below Form */}
         <div className="card" style={{ 
           padding: 0,
+          width: '100%',
+          maxWidth: '100%',
           background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
           border: '1px solid rgba(226, 232, 240, 0.1)',
           borderRadius: '16px',
@@ -767,35 +738,18 @@ export default function CustomersPage() {
                   Customer Records
                 </h2>
                 <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8' }}>
-                  {loading ? 'Loading...' : `${customers.length} customer${customers.length !== 1 ? 's' : ''} • Click cells to edit`}
+                  {loading ? 'Loading...' : searchTerm 
+                    ? `${filteredCustomers.length} of ${customers.length} customer${customers.length !== 1 ? 's' : ''} found`
+                    : `${customers.length} customer${customers.length !== 1 ? 's' : ''}`}
                 </p>
               </div>
-              {saving && (
-                <span style={{ 
-                  color: '#22d3ee', 
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem'
-                }}>
-                  <span style={{ 
-                    width: '12px', 
-                    height: '12px', 
-                    border: '2px solid rgba(34, 211, 238, 0.3)', 
-                    borderTop: '2px solid #22d3ee', 
-                    borderRadius: '50%', 
-                    animation: 'spin 0.8s linear infinite'
-                  }}></span>
-                  Saving...
-                </span>
-              )}
             </div>
           </div>
           <div style={{ 
             overflowX: 'auto', 
-            overflowY: 'auto', 
-            maxHeight: 'calc(100vh - 400px)',
-            minHeight: '400px'
+            overflowY: 'visible',
+            width: '100%',
+            background: 'rgba(15, 23, 42, 0.3)'
           }}>
             {loading ? (
               <div style={{ 
@@ -817,624 +771,224 @@ export default function CustomersPage() {
                 }}></div>
                 <p style={{ margin: 0 }}>Loading customers...</p>
               </div>
-            ) : customers.length === 0 ? (
+            ) : filteredCustomers.length === 0 ? (
               <div style={{ 
                 padding: '4rem', 
                 textAlign: 'center', 
                 color: '#94a3b8'
               }}>
-                <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>👥</div>
-                <p style={{ margin: 0, fontSize: '1.1rem' }}>
-                  No customers found. Add a customer using the form on the left.
+                <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>🔍</div>
+                <p style={{ margin: 0, fontSize: '1.1rem', marginBottom: '0.5rem' }}>
+                  {searchTerm ? 'No customers found matching your search.' : 'No customers found.'}
                 </p>
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    style={{
+                      marginTop: '1rem',
+                      padding: '0.5rem 1rem',
+                      background: 'rgba(37, 99, 235, 0.2)',
+                      border: '1px solid rgba(37, 99, 235, 0.3)',
+                      borderRadius: '8px',
+                      color: '#60a5fa',
+                      cursor: 'pointer',
+                      fontSize: '0.8rem',
+                      fontWeight: '600'
+                    }}
+                  >
+                    Clear Search
+                  </button>
+                )}
+                {!searchTerm && (
+                  <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.9rem' }}>
+                    Add a customer using the form above.
+                  </p>
+                )}
               </div>
             ) : (
-              <table 
-                style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  fontSize: '0.9rem',
-                  background: 'transparent',
-                  color: '#e2e8f0'
-                }}
-              >
+              <table className="table" style={{ margin: 0 }}>
                 <thead>
-                  <tr style={{ background: 'rgba(255, 255, 255, 0.04)', position: 'sticky', top: 0, zIndex: 10 }}>
+                  <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'left',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '150px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Name</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'left',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '180px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Email</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'left',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '130px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Phone</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'left',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '200px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Billing Address</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'left',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '200px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Notes</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'right',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '140px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Previous Balance</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'right',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '140px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Today's Purchase</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'right',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '120px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Total</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'right',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '140px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Received Amount</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'right',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '120px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Balance</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'center',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '120px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Invoices</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'left',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '130px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Created</th>
                     <th style={{ 
-                      padding: '1.25rem 1.5rem', 
-                      border: '1px solid rgba(226, 232, 240, 0.1)', 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
                       textAlign: 'center',
+                      color: '#cbd5e1', 
                       fontWeight: '600', 
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      minWidth: '100px',
-                      color: '#cbd5e1',
-                      fontSize: '0.875rem',
-                      textTransform: 'uppercase',
+                      fontSize: '0.8rem', 
+                      textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {customers.map((c, index) => (
+                  {filteredCustomers.map((c, index) => (
                     <tr 
                       key={c._id}
                       style={{ 
-                        background: index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)',
+                        borderBottom: index < filteredCustomers.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
                         transition: 'all 0.2s ease'
                       }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)';
-                      }}
                     >
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          fontWeight: '500',
-                          cursor: 'text',
-                          color: '#e2e8f0'
-                        }}
-                        onClick={() => startEditing(c._id, 'name', c.name)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'name' ? (
-                          <input
-                            data-cell-id={`${c._id}-name`}
-                            type="text"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'name')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'name')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{c.name}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <strong style={{ color: '#e2e8f0', fontSize: '0.875rem' }}>{c.name}</strong>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          color: '#cbd5e1',
-                          cursor: 'text'
-                        }}
-                        onClick={() => startEditing(c._id, 'email', c.contacts?.email)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'email' ? (
-                          <input
-                            data-cell-id={`${c._id}-email`}
-                            type="email"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'email')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'email')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{c.contacts?.email || '-'}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <span style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>{c.contacts?.email || '-'}</span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          color: '#cbd5e1',
-                          cursor: 'text'
-                        }}
-                        onClick={() => startEditing(c._id, 'phone', c.contacts?.phone)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'phone' ? (
-                          <input
-                            data-cell-id={`${c._id}-phone`}
-                            type="tel"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'phone')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'phone')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{c.contacts?.phone || '-'}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <span style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>{c.contacts?.phone || '-'}</span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          color: '#cbd5e1',
-                          cursor: 'text',
-                          fontSize: '0.875rem'
-                        }}
-                        onClick={() => startEditing(c._id, 'billingAddress', c.billingAddress)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'billingAddress' ? (
-                          <textarea
-                            data-cell-id={`${c._id}-billingAddress`}
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'billingAddress')}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault();
-                                saveCell(c._id, 'billingAddress');
-                              } else if (e.key === 'Escape') {
-                                e.preventDefault();
-                                cancelEditing();
-                              }
-                            }}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)',
-                              resize: 'vertical',
-                              minHeight: '60px',
-                              fontFamily: 'inherit'
-                            }}
-                            rows={2}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem', whiteSpace: 'pre-wrap' }}>
-                            {c.billingAddress || '-'}
-                          </span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <span style={{ color: '#cbd5e1', fontSize: '0.8rem', whiteSpace: 'pre-wrap' }}>
+                          {c.billingAddress || '-'}
+                        </span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          color: '#cbd5e1',
-                          cursor: 'text',
-                          fontSize: '0.875rem'
-                        }}
-                        onClick={() => startEditing(c._id, 'notes', c.notes)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'notes' ? (
-                          <textarea
-                            data-cell-id={`${c._id}-notes`}
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'notes')}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault();
-                                saveCell(c._id, 'notes');
-                              } else if (e.key === 'Escape') {
-                                e.preventDefault();
-                                cancelEditing();
-                              }
-                            }}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)',
-                              resize: 'vertical',
-                              minHeight: '60px',
-                              fontFamily: 'inherit'
-                            }}
-                            rows={2}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem', whiteSpace: 'pre-wrap' }}>
-                            {c.notes || '-'}
-                          </span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <span style={{ color: '#cbd5e1', fontSize: '0.8rem', whiteSpace: 'pre-wrap' }}>
+                          {c.notes || '-'}
+                        </span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          textAlign: 'right',
-                          fontFamily: 'monospace',
-                          color: '#cbd5e1',
-                          cursor: 'text'
-                        }}
-                        onClick={() => startEditing(c._id, 'previousBalance', c.previousBalance)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'previousBalance' ? (
-                          <input
-                            data-cell-id={`${c._id}-previousBalance`}
-                            type="number"
-                            step="0.01"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'previousBalance')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'previousBalance')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)',
-                              textAlign: 'right',
-                              fontFamily: 'monospace'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{currency(c.previousBalance || 0)}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <span style={{ color: '#fde047', fontSize: '0.8rem', fontFamily: 'monospace' }}>{currency(c.previousBalance || 0)}</span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          textAlign: 'right',
-                          fontFamily: 'monospace',
-                          color: '#cbd5e1',
-                          cursor: 'text'
-                        }}
-                        onClick={() => startEditing(c._id, 'todaysPurchase', c.todaysPurchase)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'todaysPurchase' ? (
-                          <input
-                            data-cell-id={`${c._id}-todaysPurchase`}
-                            type="number"
-                            step="0.01"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'todaysPurchase')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'todaysPurchase')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)',
-                              textAlign: 'right',
-                              fontFamily: 'monospace'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{currency(c.todaysPurchase || 0)}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <span style={{ color: '#e2e8f0', fontSize: '0.8rem', fontFamily: 'monospace' }}>{currency(c.todaysPurchase || 0)}</span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          textAlign: 'right',
-                          fontFamily: 'monospace',
-                          fontWeight: '600',
-                          color: '#e2e8f0',
-                          cursor: 'text'
-                        }}
-                        onClick={() => startEditing(c._id, 'total', c.total)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'total' ? (
-                          <input
-                            data-cell-id={`${c._id}-total`}
-                            type="number"
-                            step="0.01"
-                            value={editValue}
-                            onChange={(e) => {
-                              setEditValue(e.target.value);
-                              // Update balance in real-time: Balance = Total - Received Amount
-                              const newTotal = parseFloat(e.target.value) || 0;
-                              const currentReceivedAmount = c.manualReceivedAmount !== null && c.manualReceivedAmount !== undefined 
-                                ? c.manualReceivedAmount 
-                                : c.receivedAmount || 0;
-                              const newBalance = Math.max(newTotal - currentReceivedAmount, 0);
-                              setCustomers(prev => prev.map(cust => 
-                                cust._id === c._id 
-                                  ? { ...cust, total: newTotal, balance: newBalance }
-                                  : cust
-                              ));
-                            }}
-                            onBlur={() => saveCell(c._id, 'total')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'total')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)',
-                              textAlign: 'right',
-                              fontFamily: 'monospace',
-                              fontWeight: '600'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{currency(c.total || 0)}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <span style={{ color: '#60a5fa', fontSize: '0.8rem', fontFamily: 'monospace', fontWeight: '700' }}>{currency(c.total || 0)}</span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          textAlign: 'right',
-                          fontFamily: 'monospace',
-                          color: '#86efac',
-                          fontWeight: '500',
-                          cursor: 'text'
-                        }}
-                        onClick={() => startEditing(c._id, 'receivedAmount', c.receivedAmount)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'receivedAmount' ? (
-                          <input
-                            data-cell-id={`${c._id}-receivedAmount`}
-                            type="number"
-                            step="0.01"
-                            value={editValue}
-                            onChange={(e) => {
-                              setEditValue(e.target.value);
-                              // Automatically update balance in real-time: Balance = Total - Received Amount
-                              const newReceivedAmount = parseFloat(e.target.value) || 0;
-                              const currentTotal = c.manualTotal !== null && c.manualTotal !== undefined 
-                                ? c.manualTotal 
-                                : c.total || 0;
-                              const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
-                              setCustomers(prev => prev.map(cust => 
-                                cust._id === c._id 
-                                  ? { ...cust, receivedAmount: newReceivedAmount, balance: newBalance }
-                                  : cust
-                              ));
-                            }}
-                            onBlur={() => saveCell(c._id, 'receivedAmount')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'receivedAmount')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)',
-                              textAlign: 'right',
-                              fontFamily: 'monospace'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{currency(c.receivedAmount || 0)}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <span style={{ color: '#86efac', fontSize: '0.8rem', fontFamily: 'monospace', fontWeight: '700' }}>{currency(c.receivedAmount || 0)}</span>
                       </td>
-                      <td 
-                        style={{ 
-                          padding: '1rem 1.5rem', 
-                          border: '1px solid rgba(226, 232, 240, 0.1)',
-                          textAlign: 'right',
-                          fontFamily: 'monospace',
-                          fontWeight: '600',
-                          color: (c.balance || 0) > 0 ? '#fca5a5' : '#86efac',
-                          cursor: 'text'
-                        }}
-                        onClick={() => startEditing(c._id, 'balance', c.balance)}
-                      >
-                        {editingCell?.rowId === c._id && editingCell?.field === 'balance' ? (
-                          <input
-                            data-cell-id={`${c._id}-balance`}
-                            type="number"
-                            step="0.01"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveCell(c._id, 'balance')}
-                            onKeyDown={(e) => handleKeyDown(e, c._id, 'balance')}
-                            style={{
-                              width: '100%',
-                              border: '2px solid #22d3ee',
-                              padding: '0.5rem',
-                              fontSize: '0.9rem',
-                              outline: 'none',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.1)',
-                              color: '#e2e8f0',
-                              boxShadow: '0 0 0 3px rgba(34, 211, 238, 0.15)',
-                              textAlign: 'right',
-                              fontFamily: 'monospace',
-                              fontWeight: '600',
-                              color: parseFloat(editValue) > 0 ? '#fca5a5' : '#86efac'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', minHeight: '1.5rem' }}>{currency(c.balance || 0)}</span>
-                        )}
+                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <span style={{ color: (c.balance || 0) > 0 ? '#fca5a5' : '#86efac', fontSize: '0.8rem', fontFamily: 'monospace', fontWeight: '700' }}>{currency(c.balance || 0)}</span>
                       </td>
                       <td style={{ 
-                        padding: '1rem 1.5rem', 
-                        border: '1px solid rgba(226, 232, 240, 0.1)',
+                        padding: '0.75rem 1rem', 
                         textAlign: 'center',
-                        color: '#cbd5e1',
-                        fontSize: '0.9rem'
+                        color: '#e2e8f0',
+                        fontSize: '0.8rem'
                       }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'center' }}>
                           <span style={{ fontWeight: '600', color: '#e2e8f0' }}>
@@ -1448,10 +1002,9 @@ export default function CustomersPage() {
                         </div>
                       </td>
                       <td style={{ 
-                        padding: '1rem 1.5rem', 
-                        border: '1px solid rgba(226, 232, 240, 0.1)',
-                        color: '#cbd5e1',
-                        fontSize: '0.85rem'
+                        padding: '0.75rem 1rem', 
+                        color: '#94a3b8',
+                        fontSize: '0.8rem'
                       }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                           <span style={{ color: '#e2e8f0' }}>
@@ -1472,8 +1025,7 @@ export default function CustomersPage() {
                         </div>
                       </td>
                       <td style={{ 
-                        padding: '1rem 1.5rem', 
-                        border: '1px solid rgba(226, 232, 240, 0.1)',
+                        padding: '0.75rem 1rem', 
                         textAlign: 'center'
                       }}>
                         <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -1864,7 +1416,7 @@ export default function CustomersPage() {
                         <th style={{ 
                           padding: '1rem', 
                           textAlign: 'left',
-                          fontSize: '0.875rem',
+                          fontSize: '0.8rem',
                           fontWeight: '600',
                           color: '#cbd5e1',
                           borderBottom: '1px solid rgba(226, 232, 240, 0.1)'
@@ -1872,7 +1424,7 @@ export default function CustomersPage() {
                         <th style={{ 
                           padding: '1rem', 
                           textAlign: 'left',
-                          fontSize: '0.875rem',
+                          fontSize: '0.8rem',
                           fontWeight: '600',
                           color: '#cbd5e1',
                           borderBottom: '1px solid rgba(226, 232, 240, 0.1)'
@@ -1880,7 +1432,7 @@ export default function CustomersPage() {
                         <th style={{ 
                           padding: '1rem', 
                           textAlign: 'right',
-                          fontSize: '0.875rem',
+                          fontSize: '0.8rem',
                           fontWeight: '600',
                           color: '#cbd5e1',
                           borderBottom: '1px solid rgba(226, 232, 240, 0.1)'
@@ -1888,15 +1440,7 @@ export default function CustomersPage() {
                         <th style={{ 
                           padding: '1rem', 
                           textAlign: 'center',
-                          fontSize: '0.875rem',
-                          fontWeight: '600',
-                          color: '#cbd5e1',
-                          borderBottom: '1px solid rgba(226, 232, 240, 0.1)'
-                        }}>Status</th>
-                        <th style={{ 
-                          padding: '1rem', 
-                          textAlign: 'right',
-                          fontSize: '0.875rem',
+                          fontSize: '0.8rem',
                           fontWeight: '600',
                           color: '#cbd5e1',
                           borderBottom: '1px solid rgba(226, 232, 240, 0.1)'
@@ -1926,22 +1470,6 @@ export default function CustomersPage() {
                           </td>
                           <td style={{ padding: '0.875rem 1rem', textAlign: 'right', color: '#e2e8f0', fontWeight: '600', fontFamily: 'monospace' }}>
                             {currency(inv.totals?.total || 0)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                            <span style={{
-                              padding: '0.3em 0.7em',
-                              borderRadius: '6px',
-                              fontSize: '0.75rem',
-                              fontWeight: '600',
-                              ...(inv.status === 'paid' 
-                                ? { background: 'rgba(34, 197, 94, 0.2)', color: '#86efac', border: '1px solid rgba(34, 197, 94, 0.3)' }
-                                : inv.status === 'partial'
-                                ? { background: 'rgba(251, 191, 36, 0.2)', color: '#fde047', border: '1px solid rgba(251, 191, 36, 0.3)' }
-                                : { background: 'rgba(59, 130, 246, 0.2)', color: '#93c5fd', border: '1px solid rgba(59, 130, 246, 0.3)' }
-                              )
-                            }}>
-                              {inv.status}
-                            </span>
                           </td>
                           <td style={{ 
                             padding: '0.875rem 1rem', 

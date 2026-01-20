@@ -10,7 +10,7 @@ const userSchema = Joi.object({
   username: Joi.string().min(3).max(50).required(),
   email: Joi.string().email().allow('', null).optional(),
   password: Joi.string().min(8).required(),
-  role: Joi.string().valid('admin', 'accountant').required()
+  role: Joi.string().valid('admin', 'sub_admin', 'staff').required()
 });
 
 // Change password endpoint - accessible to all authenticated users (must be before requireRole('admin'))

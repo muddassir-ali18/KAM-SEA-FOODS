@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
+import { exportToExcel } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 
 const presets = ['today', '7d', 'mtd', 'qtd', 'ytd'];
 
@@ -19,17 +21,63 @@ export default function ReportsPage() {
     load(range);
   }, [range]);
 
+  const handlePrintPreview = () => {
+    const printData = [
+      {
+        'Range': range.toUpperCase(),
+        'Revenue': summary.revenue || 0,
+        'Collected': summary.collected || 0,
+        'Expenses': summary.expenses || 0,
+        'Profit': summary.profit || 0
+      },
+      ...expenses.map(e => ({
+        'Category': e._id || 'Uncategorized',
+        'Amount': e.amount || 0,
+        'Count': e.count || 0
+      }))
+    ];
+    printPreview(printData, `Reports - ${range.toUpperCase()}`);
+  };
+
+  const handleExcelExport = () => {
+    const excelData = [
+      {
+        'Range': range.toUpperCase(),
+        'Revenue': summary.revenue || 0,
+        'Collected': summary.collected || 0,
+        'Expenses': summary.expenses || 0,
+        'Profit': summary.profit || 0
+      },
+      ...expenses.map(e => ({
+        'Category': e._id || 'Uncategorized',
+        'Amount': e.amount || 0,
+        'Count': e.count || 0
+      }))
+    ];
+    exportToExcel(excelData, `reports_${range}`, Object.keys(excelData[0] || {}));
+  };
+
   return (
     <div className="grid" style={{ gap: '1rem' }}>
-      <div className="card" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-        <span>Range</span>
-        <select value={range} onChange={(e) => setRange(e.target.value)}>
-          {presets.map((p) => (
-            <option key={p} value={p}>
-              {p.toUpperCase()}
-            </option>
-          ))}
-        </select>
+      <div className="card" style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flex: 1, minWidth: '200px' }}>
+          <span>Range</span>
+          <select value={range} onChange={(e) => setRange(e.target.value)}>
+            {presets.map((p) => (
+              <option key={p} value={p}>
+                {p.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button className="btn secondary" onClick={handlePrintPreview} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            🖨️ Print Preview
+          </button>
+          <button className="btn secondary" onClick={handleExcelExport} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            📊 Save as Excel
+          </button>
+        </div>
       </div>
       {summary && (
         <div className="card grid cols-3">

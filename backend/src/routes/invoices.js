@@ -8,47 +8,214 @@ const router = express.Router();
 const itemSchema = Joi.object({
   productId: Joi.string().allow(null, ''),
   description: Joi.string().allow('', null),
-  qty: Joi.number().positive().required(),
-  price: Joi.number().positive().required()
+  qty: Joi.number().min(0).allow(null, '').optional(), // Made optional - if not provided, bill goes to pending
+  price: Joi.number().positive().required(),
+  purchaseId: Joi.string().allow(null, ''), // Link to original purchase (2.2)
+  stockId: Joi.string().allow(null, '') // Link to stock if sold from stock (4.1)
 });
 
 const invoiceSchema = Joi.object({
-  customerId: Joi.string().required(),
+  customerId: Joi.string().allow(null, '').optional(), // Optional for cash sales
   items: Joi.array().items(itemSchema).min(1).required(),
   status: Joi.string().valid('draft', 'sent', 'paid', 'partial', 'overdue'),
   issuedAt: Joi.date(),
-  dueAt: Joi.date(),
+  dueAt: Joi.date().allow(null).optional(),
   billNumber: Joi.string().allow('', null),
   box: Joi.string().allow('', null),
   expense: Joi.number().min(0).default(0),
-  paid: Joi.number().min(0).default(0)
+  paid: Joi.number().min(0).default(0),
+  isFinalized: Joi.boolean().optional(),
+  finalizedAt: Joi.date().allow(null).optional()
 });
 
 // Schema for PUT requests (allows empty items array for status-only updates)
 const invoiceUpdateSchema = Joi.object({
-  customerId: Joi.string().required(),
+  customerId: Joi.string().allow(null, '').optional(), // Optional for cash sales
   items: Joi.array().items(itemSchema).min(0).allow(null).optional(),
   status: Joi.string().valid('draft', 'sent', 'paid', 'partial', 'overdue'),
   issuedAt: Joi.date(),
-  dueAt: Joi.date(),
+  dueAt: Joi.date().allow(null).optional(),
   billNumber: Joi.string().allow('', null),
   box: Joi.string().allow('', null),
   expense: Joi.number().min(0).default(0),
-  paid: Joi.number().min(0).optional()
+  paid: Joi.number().min(0).optional(),
+  isFinalized: Joi.boolean().optional(),
+  finalizedAt: Joi.date().allow(null).optional()
 });
 
-router.get('/', async (_req, res) => {
-  const invoices = await Invoice.find()
+router.get('/', async (req, res) => {
+  const limit = req.query.limit ? parseInt(req.query.limit, 10) : null;
+  const query = Invoice.find()
     .populate('customerId', 'name')
     .populate('createdBy', 'username role')
-    .lean();
-  // Ensure items are included in the response
+    .sort({ createdAt: -1, issuedAt: -1 }); // Sort by newest first
+  
+  if (limit && limit > 0) {
+    query.limit(limit);
+  }
+  
+  const invoices = await query.lean();
+  
+  // Populate productId in items efficiently
+  const Product = (await import('../models/Product.js')).default;
+  const productIds = new Set();
+  
+  // Collect all product IDs
+  invoices.forEach(invoice => {
+    if (invoice.items && invoice.items.length > 0) {
+      invoice.items.forEach(item => {
+        if (item.productId && typeof item.productId === 'string') {
+          productIds.add(item.productId);
+        }
+      });
+    }
+  });
+  
+  // Fetch all products at once
+  const products = await Product.find({ _id: { $in: Array.from(productIds) } }).lean();
+  const productMap = new Map(products.map(p => [p._id.toString(), p]));
+  
+  // Populate productId in items
+  invoices.forEach(invoice => {
+    if (invoice.items && invoice.items.length > 0) {
+      invoice.items.forEach(item => {
+        if (item.productId && typeof item.productId === 'string') {
+          const product = productMap.get(item.productId);
+          if (product) {
+            item.productId = product;
+          }
+        }
+      });
+    }
+  });
+  
+  // Calculate previous balance for each customer
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  // Get unique customer IDs from invoices
+  const customerIds = [...new Set(
+    invoices
+      .map(inv => {
+        if (inv.customerId?._id) return inv.customerId._id.toString();
+        if (typeof inv.customerId === 'string') return inv.customerId;
+        return null;
+      })
+      .filter(Boolean)
+  )];
+  
+  if (customerIds.length > 0) {
+    // Get all invoices for these customers
+    const allInvoices = await Invoice.find({ customerId: { $in: customerIds } }).lean();
+    
+    // Get customer data to check for manualPreviousBalance
+    const Customer = (await import('../models/Customer.js')).default;
+    const customers = await Customer.find({ _id: { $in: customerIds } }).lean();
+    const customerMap = new Map(customers.map(c => [c._id.toString(), c]));
+    
+    // Calculate previous balance for each customer
+    const customerPreviousBalances = new Map();
+    customerIds.forEach(customerId => {
+      const customer = customerMap.get(customerId);
+      const customerInvoices = allInvoices.filter(inv => {
+        const invCustomerId = inv.customerId?._id?.toString() || inv.customerId?.toString() || inv.customerId;
+        return invCustomerId === customerId || invCustomerId?.toString() === customerId;
+      });
+      
+      // Previous Balance: Sum of invoice balances from before today
+      const previousInvoices = customerInvoices.filter(
+        inv => {
+          const invDate = new Date(inv.issuedAt);
+          invDate.setHours(0, 0, 0, 0);
+          return invDate < today;
+        }
+      );
+      const calculatedPreviousBalance = previousInvoices.reduce(
+        (sum, inv) => sum + (inv.totals?.balance || 0),
+        0
+      );
+      
+      // Use manualPreviousBalance if set, otherwise use calculated value
+      const previousBalance = customer && (customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined)
+        ? customer.manualPreviousBalance
+        : calculatedPreviousBalance;
+      
+      customerPreviousBalances.set(customerId, previousBalance);
+    });
+    
+    // Add previous balance to each invoice's customer
+    invoices.forEach(invoice => {
+      if (invoice.customerId) {
+        const customerId = invoice.customerId._id?.toString() || invoice.customerId.toString() || invoice.customerId;
+        const previousBalance = customerPreviousBalances.get(customerId) || 0;
+        if (invoice.customerId._id) {
+          invoice.customerId.previousBalance = previousBalance;
+        } else {
+          invoice.customerId = { ...invoice.customerId, previousBalance };
+        }
+      }
+    });
+  }
+  
   res.json(invoices);
+});
+
+router.get('/:id', async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id)
+      .populate('customerId', 'name contacts previousBalance')
+      .populate('createdBy', 'username role')
+      .lean();
+
+    if (!invoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+
+    // Populate productId in items
+    const Product = (await import('../models/Product.js')).default;
+    if (invoice.items && invoice.items.length > 0) {
+      const productIds = invoice.items
+        .map(item => item.productId)
+        .filter(id => id && typeof id === 'string');
+
+      if (productIds.length > 0) {
+        const products = await Product.find({ _id: { $in: productIds } }).lean();
+        const productMap = new Map(products.map(p => [p._id.toString(), p]));
+
+        invoice.items = invoice.items.map(item => {
+          if (item.productId && typeof item.productId === 'string') {
+            const product = productMap.get(item.productId);
+            if (product) {
+              item.productId = product;
+            }
+          }
+          return item;
+        });
+      }
+    }
+
+    res.json(invoice);
+  } catch (error) {
+    if (error.name === 'CastError') {
+      return res.status(400).json({ message: 'Invalid invoice ID' });
+    }
+    console.error('Error fetching invoice:', error);
+    res.status(500).json({ message: 'Error fetching invoice' });
+  }
 });
 
 router.post('/', async (req, res) => {
   const { error, value } = invoiceSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.message });
+  
+  // For cash sales, customerId can be null
+  if (!value.customerId || (typeof value.customerId === 'string' && value.customerId.trim() === '')) {
+    value.customerId = null;
+  }
+  
+  // Check if any item has missing qty - if so, set status to draft
+  const hasMissingQty = value.items.some(item => !item.qty || item.qty === '' || item.qty === null || item.qty === 0);
+  
   const totals = calcTotals(value.items, value.expense || 0);
   
   // If paid amount is provided, set it in totals
@@ -57,31 +224,283 @@ router.post('/', async (req, res) => {
   totals.balance = Math.max(totals.total - paidAmount, 0);
   totals.totalBalance = totals.balance;
   
-  // If status is not provided, determine it based on paid amount
+  // Sales bills are always created as 'draft' status on purchase day
+  // They will be finalized the next day
+  // Cash sales (no customerId) are always 'paid' and finalized immediately
+  // If qty is missing, always set to draft
   if (!value.status) {
-    if (paidAmount >= totals.total) {
+    if (hasMissingQty) {
+      // If qty is missing, set to draft
+      value.status = 'draft';
+      value.isFinalized = false;
+      value.finalizedAt = null;
+    } else if (!value.customerId) {
+      // Cash sales are always paid and finalized
       value.status = 'paid';
-      totals.paid = totals.total;
-      totals.balance = 0;
-    } else if (paidAmount > 0) {
-      value.status = 'partial';
+      value.isFinalized = true;
+      value.finalizedAt = new Date();
     } else {
-      value.status = 'sent';
+      value.status = 'draft';
+      value.isFinalized = false;
+      value.finalizedAt = null;
     }
-  } else if (value.status === 'paid') {
-    // If status is explicitly set to paid, ensure paid = total
+  } else {
+    // If status is explicitly set, handle isFinalized accordingly
+    if (!value.customerId && value.status === 'paid') {
+      // Cash sales that are paid should be finalized
+      if (value.isFinalized === undefined) {
+        value.isFinalized = true;
+        value.finalizedAt = new Date();
+      }
+    } else if (value.isFinalized === undefined) {
+      value.isFinalized = false;
+      value.finalizedAt = null;
+    }
+  }
+  
+  // If status is explicitly set to paid, ensure paid = total
+  if (value.status === 'paid') {
     totals.paid = totals.total;
     totals.balance = 0;
+  }
+  
+  // Auto-generate bill number if not provided
+  if (!value.billNumber || value.billNumber.trim() === '') {
+    // Find all invoices with numeric bill numbers
+    const allInvoices = await Invoice.find({ 
+      billNumber: { $exists: true, $ne: '' } 
+    }).select('billNumber').lean();
+    
+    // Extract numeric bill numbers and find the maximum
+    let maxBillNumber = 0;
+    allInvoices.forEach(inv => {
+      if (inv.billNumber) {
+        const num = parseInt(inv.billNumber, 10);
+        if (!isNaN(num) && num > maxBillNumber) {
+          maxBillNumber = num;
+        }
+      }
+    });
+    
+    // Next bill number is max + 1, starting from 1 if no invoices exist
+    const nextBillNumber = maxBillNumber + 1;
+    value.billNumber = String(nextBillNumber);
   }
   
   // Get user ID from auth middleware
   const userId = req.user?.id;
   const invoice = await Invoice.create({ ...value, totals, createdBy: userId });
+  
+  // Track purchases and update stock when items are sold (2.2, 4.2)
+  if (value.items && value.items.length > 0) {
+    try {
+      const Purchase = (await import('../models/Purchase.js')).default;
+      const Stock = (await import('../models/Stock.js')).default;
+      
+      for (const item of value.items) {
+        // If item has purchaseId, update purchase soldQty (2.2)
+        if (item.purchaseId) {
+          const purchase = await Purchase.findById(item.purchaseId);
+          if (purchase) {
+            // Find the matching item in purchase
+            const purchaseItem = purchase.items.find(
+              pi => pi.productId?.toString() === item.productId?.toString()
+            );
+            if (purchaseItem) {
+              purchaseItem.soldQty = (purchaseItem.soldQty || 0) + item.qty;
+              await purchase.save();
+            }
+          }
+        }
+        
+        // If item has stockId, decrease stock quantity (4.2)
+        if (item.stockId) {
+          const stock = await Stock.findById(item.stockId);
+          if (stock) {
+            stock.quantity = Math.max((stock.quantity || 0) - item.qty, 0);
+            await stock.save();
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error tracking purchases/stock for invoice:', err);
+      // Don't fail invoice creation if tracking fails
+    }
+  }
+  
   const populatedInvoice = await Invoice.findById(invoice._id)
-    .populate('customerId', 'name')
+    .populate('customerId', 'name contacts')
     .populate('createdBy', 'username role')
     .lean();
-  res.status(201).json(populatedInvoice);
+
+  // If paid amount > 0 and customerId exists, automatically create a collection entry
+  if (paidAmount > 0 && value.customerId) {
+    try {
+      const Collection = (await import('../models/Collection.js')).default;
+      const collection = new Collection({
+        customerId: value.customerId,
+        amount: paidAmount,
+        paymentDate: value.issuedAt || new Date(),
+        paymentMethod: 'cash', // Default to cash, can be updated later
+        notes: `Auto-created from invoice ${invoice.billNumber || invoice._id}`,
+        invoiceId: invoice._id,
+        enteredBy: userId
+      });
+      await collection.save();
+      
+      // Update customer's previous balance and received amount
+      const Customer = (await import('../models/Customer.js')).default;
+      const customer = await Customer.findById(value.customerId);
+      if (customer) {
+        // Calculate current previous balance
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const allInvoices = await Invoice.find({ customerId: value.customerId }).lean();
+        const previousInvoices = allInvoices.filter(
+          inv => new Date(inv.issuedAt) < today
+        );
+        const calculatedPreviousBalance = previousInvoices.reduce(
+          (sum, inv) => sum + (inv.totals?.balance || 0),
+          0
+        );
+        
+        const currentPreviousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
+          ? customer.manualPreviousBalance
+          : calculatedPreviousBalance;
+        
+        // Deduct collection amount from previous balance
+        const newPreviousBalance = Math.max(currentPreviousBalance - paidAmount, 0);
+        customer.manualPreviousBalance = newPreviousBalance;
+        
+        // Update received amount
+        const currentReceived = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined
+          ? customer.manualReceivedAmount
+          : customer.receivedAmount || 0;
+        const newReceivedAmount = currentReceived + paidAmount;
+        customer.manualReceivedAmount = newReceivedAmount;
+        
+        // Recalculate balance
+        const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined
+          ? customer.manualTotal
+          : customer.total || 0;
+        const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
+        customer.manualBalance = newBalance;
+        
+        await customer.save();
+      }
+    } catch (err) {
+      console.error('Error creating automatic collection from invoice:', err);
+      // Don't fail invoice creation if collection creation fails
+    }
+  }
+  
+  // Send purchase confirmation messages (WhatsApp via Twilio + SMS via Indian provider) asynchronously
+  if (populatedInvoice.customerId?.contacts?.phone) {
+    try {
+      const { sendPurchaseConfirmation } = await import('../services/messagingService.js');
+      // Send both WhatsApp and SMS, update invoice status based on results
+      sendPurchaseConfirmation(populatedInvoice, populatedInvoice.customerId)
+        .then(async (results) => {
+          const updateData = {};
+          
+          // Update SMS status
+          if (results.sms) {
+            if (results.sms.success) {
+              updateData.smsStatus = 'sent';
+              updateData.smsError = null;
+            } else {
+              updateData.smsStatus = 'error';
+              updateData.smsError = results.sms.error || 'Failed to send SMS';
+            }
+          } else {
+            updateData.smsStatus = 'not_sent';
+            updateData.smsError = 'No phone number available';
+          }
+          
+          // Update WhatsApp status
+          if (results.whatsapp) {
+            if (results.whatsapp.success) {
+              updateData.whatsappStatus = 'sent';
+              updateData.whatsappError = null;
+            } else {
+              updateData.whatsappStatus = 'error';
+              updateData.whatsappError = results.whatsapp.error || 'Failed to send WhatsApp';
+            }
+          } else {
+            updateData.whatsappStatus = 'not_sent';
+            updateData.whatsappError = 'No phone number available';
+          }
+          
+          await Invoice.findByIdAndUpdate(invoice._id, updateData);
+        })
+        .catch(async (err) => {
+          console.error('Error sending purchase confirmation messages:', err);
+          await Invoice.findByIdAndUpdate(invoice._id, { 
+            smsStatus: 'error',
+            smsError: err.message || 'Error sending SMS',
+            whatsappStatus: 'error',
+            whatsappError: err.message || 'Error sending WhatsApp'
+          });
+        });
+    } catch (error) {
+      console.error('Error importing messaging service:', error);
+      await Invoice.findByIdAndUpdate(invoice._id, { 
+        smsStatus: 'error',
+        smsError: error.message || 'Error initializing messaging service',
+        whatsappStatus: 'error',
+        whatsappError: error.message || 'Error initializing messaging service'
+      });
+    }
+  } else {
+    // No phone number available
+    await Invoice.findByIdAndUpdate(invoice._id, { 
+      smsStatus: 'not_sent',
+      smsError: 'No phone number available',
+      whatsappStatus: 'not_sent',
+      whatsappError: 'No phone number available'
+    });
+  }
+  
+  // Reload invoice with updated SMS status
+  const finalInvoice = await Invoice.findById(invoice._id)
+    .populate('customerId', 'name contacts')
+    .populate('createdBy', 'username role')
+    .lean();
+  
+  res.status(201).json(finalInvoice);
+});
+
+// PUT /invoices/:id/finalize - Finalize a draft invoice
+router.put('/:id/finalize', async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return res.status(404).json({ message: 'Invoice not found' });
+    
+    if (invoice.isFinalized) {
+      return res.status(400).json({ message: 'Invoice is already finalized' });
+    }
+    
+    // Finalize the invoice
+    invoice.isFinalized = true;
+    invoice.finalizedAt = new Date();
+    
+    // Change status from 'draft' to 'sent' if it's a draft
+    if (invoice.status === 'draft') {
+      invoice.status = 'sent';
+    }
+    
+    await invoice.save();
+    
+    const populatedInvoice = await Invoice.findById(invoice._id)
+      .populate('customerId', 'name contacts')
+      .populate('createdBy', 'username role')
+      .lean();
+    
+    res.json(populatedInvoice);
+  } catch (err) {
+    console.error('Error finalizing invoice:', err);
+    res.status(500).json({ message: 'Failed to finalize invoice' });
+  }
 });
 
 router.put('/:id', async (req, res) => {
@@ -91,6 +510,11 @@ router.put('/:id', async (req, res) => {
   // Get existing invoice to preserve paid amount and check status change
   const existingInvoice = await Invoice.findById(req.params.id);
   if (!existingInvoice) return res.status(404).json({ message: 'Invoice not found' });
+  
+  // Prevent editing finalized invoices (1.2: finalized bills should be locked from editing)
+  if (existingInvoice.isFinalized) {
+    return res.status(403).json({ message: 'Cannot edit finalized invoice. Bill has been finalized and locked.' });
+  }
   
   // Recalculate totals from items (in case items changed)
   // But if items array is empty or invalid, use existing totals
@@ -152,11 +576,96 @@ router.put('/:id', async (req, res) => {
     value.status = existingInvoice.status;
   }
   
+  const previousPaid = existingInvoice.totals?.paid || 0;
+  const newPaid = totals.paid || 0;
+  const paidDiff = newPaid - previousPaid;
+  
   const invoice = await Invoice.findByIdAndUpdate(
     req.params.id,
     { ...value, totals },
     { new: true }
-  );
+  )
+    .populate('customerId', 'name contacts')
+    .populate('createdBy', 'username role')
+    .lean();
+  
+  // If paid amount increased, automatically create/update collection entry
+  if (paidDiff > 0) {
+    try {
+      const Collection = (await import('../models/Collection.js')).default;
+      // Check if a collection already exists for this invoice
+      let collection = await Collection.findOne({ invoiceId: req.params.id });
+      
+      if (collection) {
+        // Update existing collection amount
+        const currentAmount = collection.amount || 0;
+        collection.amount = currentAmount + paidDiff;
+        await collection.save();
+      } else {
+        // Create new collection entry for the difference
+        collection = new Collection({
+          customerId: invoice.customerId._id || invoice.customerId,
+          amount: paidDiff,
+          paymentDate: invoice.issuedAt || new Date(),
+          paymentMethod: 'cash',
+          notes: `Auto-created from invoice ${invoice.billNumber || req.params.id}`,
+          invoiceId: req.params.id,
+          enteredBy: req.user?.id
+        });
+        await collection.save();
+      }
+      
+      // Update customer's previous balance and received amount
+      const Customer = (await import('../models/Customer.js')).default;
+      const customer = await Customer.findById(invoice.customerId._id || invoice.customerId);
+      if (customer) {
+        // Calculate current previous balance
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const allInvoices = await Invoice.find({ 
+          customerId: invoice.customerId._id || invoice.customerId 
+        }).lean();
+        const previousInvoices = allInvoices.filter(
+          inv => new Date(inv.issuedAt) < today
+        );
+        const calculatedPreviousBalance = previousInvoices.reduce(
+          (sum, inv) => sum + (inv.totals?.balance || 0),
+          0
+        );
+        
+        const currentPreviousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
+          ? customer.manualPreviousBalance
+          : calculatedPreviousBalance;
+        
+        // Adjust previous balance by the paid difference
+        const newPreviousBalance = Math.max(currentPreviousBalance - paidDiff, 0);
+        customer.manualPreviousBalance = newPreviousBalance;
+        
+        // Update received amount
+        const currentReceived = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined
+          ? customer.manualReceivedAmount
+          : customer.receivedAmount || 0;
+        const newReceivedAmount = currentReceived + paidDiff;
+        customer.manualReceivedAmount = newReceivedAmount;
+        
+        // Recalculate balance
+        const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined
+          ? customer.manualTotal
+          : customer.total || 0;
+        const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
+        customer.manualBalance = newBalance;
+        
+        await customer.save();
+      }
+    } catch (err) {
+      console.error('Error creating/updating automatic collection from invoice:', err);
+      // Don't fail invoice update if collection creation fails
+    }
+  }
+  
+  // If invoice is fully paid (balance = 0), reminders will automatically stop
+  // The cron job checks for balance > 0, so paid invoices won't receive reminders
+  
   res.json(invoice);
 });
 
@@ -164,6 +673,57 @@ router.delete('/:id', async (req, res) => {
   await Invoice.findByIdAndDelete(req.params.id);
   await Payment.deleteMany({ invoiceId: req.params.id });
   res.json({ ok: true });
+});
+
+// POST /invoices/finalize-drafts - Finalize all draft invoices from previous day (1.3)
+router.post('/finalize-drafts', async (req, res) => {
+  try {
+    // Get yesterday's date
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    yesterday.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    // Find all draft invoices from yesterday that are not finalized
+    const draftInvoices = await Invoice.find({
+      status: 'draft',
+      isFinalized: false,
+      issuedAt: {
+        $gte: yesterday,
+        $lt: today
+      }
+    });
+    
+    if (draftInvoices.length === 0) {
+      return res.json({ 
+        message: 'No draft invoices found to finalize',
+        finalizedCount: 0 
+      });
+    }
+    
+    // Finalize all drafts
+    const updateResult = await Invoice.updateMany(
+      {
+        _id: { $in: draftInvoices.map(inv => inv._id) }
+      },
+      {
+        $set: {
+          isFinalized: true,
+          finalizedAt: new Date(),
+          status: 'sent' // Change status from draft to sent when finalized
+        }
+      }
+    );
+    
+    res.json({
+      message: `Successfully finalized ${updateResult.modifiedCount} draft invoice(s)`,
+      finalizedCount: updateResult.modifiedCount
+    });
+  } catch (error) {
+    console.error('Error finalizing drafts:', error);
+    res.status(500).json({ message: 'Failed to finalize drafts', error: error.message });
+  }
 });
 
 router.post('/:id/payments', async (req, res) => {
@@ -193,7 +753,7 @@ async function recomputeTotals(invoiceId) {
 }
 
 function calcTotals(items, expense = 0) {
-  const subtotal = items.reduce((sum, i) => sum + i.qty * i.price, 0);
+  const subtotal = items.reduce((sum, i) => sum + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
   const total = subtotal; // Total before expenses
   const balance = Math.max(total - expense, 0); // Balance after expenses
   const totalBalance = balance; // Total balance (will be updated with paid amount)

@@ -2,16 +2,26 @@ import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import DashboardPage from './pages/DashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AccountantDashboardPage from './pages/AccountantDashboardPage.jsx';
+import AccountantInvoicePage from './pages/AccountantInvoicePage.jsx';
 import ExpensesPage from './pages/ExpensesPage.jsx';
 import PurchasesPage from './pages/PurchasesPage.jsx';
 import SalesPage from './pages/SalesPage.jsx';
 import SalesAnalyticsPage from './pages/SalesAnalyticsPage.jsx';
+import PurchaseAnalyticsPage from './pages/PurchaseAnalyticsPage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
 import ProfitLossPage from './pages/ProfitLossPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import CustomersPage from './pages/CustomersPage.jsx';
 import ProductsPage from './pages/ProductsPage.jsx';
-import InvoiceFormPage from './pages/InvoiceFormPage.jsx';
+import SuppliersPage from './pages/SuppliersPage.jsx';
+import StocksPage from './pages/StocksPage.jsx';
+import PendingSalesPage from './pages/PendingSalesPage.jsx';
+import PendingPurchasesPage from './pages/PendingPurchasesPage.jsx';
+import CashSalesPage from './pages/CashSalesPage.jsx';
+import BillDetailPage from './pages/BillDetailPage.jsx';
+import EditPendingSalesPage from './pages/EditPendingSalesPage.jsx';
+import EditPendingPurchasesPage from './pages/EditPendingPurchasesPage.jsx';
+import CollectionsPage from './pages/CollectionsPage.jsx';
 import { AuthProvider, useAuth } from './hooks/useAuth.jsx';
 import { useEffect, useState } from 'react';
 
@@ -26,8 +36,10 @@ function ProtectedLayout({ children, requireRole }) {
       // Redirect to appropriate dashboard based on role
       if (user.role === 'admin') {
         navigate('/');
-      } else if (user.role === 'accountant') {
+      } else if (user.role === 'sub_admin') {
         navigate('/accountant');
+      } else if (user.role === 'staff') {
+        navigate('/collections');
       }
     }
   }, [user, navigate, requireRole]);
@@ -108,8 +120,11 @@ function AdminLayout() {
           <NavLink to="/sales" className={({ isActive }) => (isActive ? 'active' : '')}>
             Sales
           </NavLink>
-          <NavLink to="/invoices/new" className={({ isActive }) => (isActive ? 'active' : '')}>
-            New Invoice
+          <NavLink to="/pending-sales" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Pending Sales
+          </NavLink>
+          <NavLink to="/cash-sales" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Cash Sales
           </NavLink>
           <NavLink to="/expenses" className={({ isActive }) => (isActive ? 'active' : '')}>
             Expenses
@@ -117,11 +132,23 @@ function AdminLayout() {
           <NavLink to="/purchases" className={({ isActive }) => (isActive ? 'active' : '')}>
             Purchases
           </NavLink>
+          <NavLink to="/pending-purchases" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Pending Purchases
+          </NavLink>
           <NavLink to="/customers" className={({ isActive }) => (isActive ? 'active' : '')}>
             Customers
           </NavLink>
+          <NavLink to="/collections" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Collections
+          </NavLink>
+          <NavLink to="/suppliers" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Suppliers
+          </NavLink>
           <NavLink to="/products" className={({ isActive }) => (isActive ? 'active' : '')}>
             Products
+          </NavLink>
+          <NavLink to="/stocks" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Stocks
           </NavLink>
           <NavLink to="/reports" className={({ isActive }) => (isActive ? 'active' : '')}>
             Reports
@@ -153,11 +180,21 @@ function AdminLayout() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/sales" element={<SalesPage />} />
           <Route path="/sales/analytics" element={<SalesAnalyticsPage />} />
-          <Route path="/invoices/new" element={<InvoiceFormPage />} />
+          <Route path="/purchases/analytics" element={<PurchaseAnalyticsPage />} />
+          <Route path="/pending-sales" element={<PendingSalesPage />} />
+          <Route path="/pending-sales/:id/edit" element={<EditPendingSalesPage />} />
+          <Route path="/cash-sales" element={<CashSalesPage />} />
+          <Route path="/invoices/:id" element={<BillDetailPage />} />
+          <Route path="/bills/:id" element={<BillDetailPage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/purchases" element={<PurchasesPage />} />
+          <Route path="/pending-purchases" element={<PendingPurchasesPage />} />
+          <Route path="/pending-purchases/:id/edit" element={<EditPendingPurchasesPage />} />
           <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/collections" element={<CollectionsPage />} />
+          <Route path="/suppliers" element={<SuppliersPage />} />
           <Route path="/products" element={<ProductsPage />} />
+          <Route path="/stocks" element={<StocksPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/profit-loss" element={<ProfitLossPage />} />
           <Route path="/settings" element={<SettingsPage />} />
@@ -187,7 +224,40 @@ function AccountantLayout() {
         </div>
         <nav>
           <NavLink to="/accountant" end className={({ isActive }) => (isActive ? 'active' : '')}>
-            Today's Sales Entry
+            Dashboard
+          </NavLink>
+          <NavLink to="/accountant/invoice" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Sales Entry
+          </NavLink>
+          <NavLink to="/accountant/pending-sales" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Pending Sales
+          </NavLink>
+          <NavLink to="/accountant/cash-sales" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Cash Sales
+          </NavLink>
+          <NavLink to="/accountant/expenses" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Expenses
+          </NavLink>
+          <NavLink to="/accountant/purchases" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Purchases
+          </NavLink>
+          <NavLink to="/accountant/pending-purchases" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Pending Purchases
+          </NavLink>
+          <NavLink to="/accountant/customers" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Customers
+          </NavLink>
+          <NavLink to="/accountant/collections" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Collections
+          </NavLink>
+          <NavLink to="/accountant/suppliers" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Suppliers
+          </NavLink>
+          <NavLink to="/accountant/products" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Products
+          </NavLink>
+          <NavLink to="/accountant/stocks" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Stocks
           </NavLink>
           <NavLink to="/accountant/settings" className={({ isActive }) => (isActive ? 'active' : '')}>
             Settings
@@ -211,7 +281,69 @@ function AccountantLayout() {
       <main className="content">
         <Routes>
           <Route path="/accountant" element={<AccountantDashboardPage />} />
+          <Route path="/accountant/invoice" element={<AccountantInvoicePage />} />
+          <Route path="/accountant/pending-sales" element={<PendingSalesPage />} />
+          <Route path="/accountant/pending-sales/:id/edit" element={<EditPendingSalesPage />} />
+          <Route path="/accountant/cash-sales" element={<CashSalesPage />} />
+          <Route path="/accountant/invoices/:id" element={<BillDetailPage />} />
+          <Route path="/accountant/bills/:id" element={<BillDetailPage />} />
+          <Route path="/accountant/expenses" element={<ExpensesPage />} />
+          <Route path="/accountant/purchases" element={<PurchasesPage />} />
+          <Route path="/accountant/pending-purchases" element={<PendingPurchasesPage />} />
+          <Route path="/accountant/pending-purchases/:id/edit" element={<EditPendingPurchasesPage />} />
+          <Route path="/accountant/customers" element={<CustomersPage />} />
+          <Route path="/accountant/collections" element={<CollectionsPage />} />
+          <Route path="/accountant/suppliers" element={<SuppliersPage />} />
+          <Route path="/accountant/products" element={<ProductsPage />} />
+          <Route path="/accountant/stocks" element={<StocksPage />} />
           <Route path="/accountant/settings" element={<SettingsPage />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
+function StaffLayout() {
+  const { logout, user } = useAuth();
+  return (
+    <div className="layout">
+      <aside className="sidebar">
+        <h2>KAM SEA FOODS</h2>
+        <div style={{ 
+          padding: '0.75rem', 
+          marginBottom: '1rem',
+          background: 'rgba(34, 197, 94, 0.1)',
+          borderRadius: '8px',
+          fontSize: '0.85rem',
+          color: '#86efac',
+          textAlign: 'center',
+          fontWeight: '600'
+        }}>
+          Staff Panel
+        </div>
+        <nav>
+          <NavLink to="/collections" end className={({ isActive }) => (isActive ? 'active' : '')}>
+            Collections
+          </NavLink>
+        </nav>
+        <div style={{ marginTop: 'auto', paddingTop: '1rem' }}>
+          <div style={{ 
+            padding: '0.5rem', 
+            marginBottom: '0.5rem',
+            fontSize: '0.8rem',
+            color: '#94a3b8',
+            textAlign: 'center'
+          }}>
+            {user?.username || user?.email}
+          </div>
+          <button className="btn secondary" onClick={logout} style={{ width: '100%' }}>
+            Logout
+          </button>
+        </div>
+      </aside>
+      <main className="content">
+        <Routes>
+          <Route path="/collections" element={<CollectionsPage />} />
         </Routes>
       </main>
     </div>
@@ -220,8 +352,11 @@ function AccountantLayout() {
 
 function Layout() {
   const { user } = useAuth();
-  if (user?.role === 'accountant') {
+  if (user?.role === 'sub_admin') {
     return <AccountantLayout />;
+  }
+  if (user?.role === 'staff') {
+    return <StaffLayout />;
   }
   return <AdminLayout />;
 }

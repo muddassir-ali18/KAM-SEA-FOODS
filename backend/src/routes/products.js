@@ -6,7 +6,9 @@ const router = express.Router();
 
 const schema = Joi.object({
   name: Joi.string().min(2).required(),
-  price: Joi.number().positive().required()
+  price: Joi.number().positive().required(),
+  supplierName: Joi.string().allow('', null).optional().trim().default(''),
+  measurementUnit: Joi.string().valid('kg', 'g', 'l', 'ml', 'pcs', 'box', 'pack', 'other').default('kg')
 });
 
 router.get('/', async (_req, res) => {

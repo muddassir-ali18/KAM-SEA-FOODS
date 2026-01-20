@@ -5,11 +5,13 @@ import { useAuth } from '../hooks/useAuth.jsx';
 export default function SettingsPage() {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
-  const [form, setForm] = useState({ username: '', email: '', password: '', role: 'accountant' });
+  const [form, setForm] = useState({ username: '', email: '', password: '', role: 'sub_admin' });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
+  const [finalizingDrafts, setFinalizingDrafts] = useState(false);
+  const [finalizeMessage, setFinalizeMessage] = useState('');
 
   const load = () => api.get('/users').then((res) => setUsers(res.data));
 
@@ -22,13 +24,30 @@ export default function SettingsPage() {
   const submit = async (e) => {
     e.preventDefault();
     await api.post('/users', form);
-    setForm({ username: '', email: '', password: '', role: 'accountant' });
+    setForm({ username: '', email: '', password: '', role: 'sub_admin' });
     load();
   };
 
   const remove = async (id) => {
     await api.delete(`/users/${id}`);
     load();
+  };
+
+  const handleFinalizeDrafts = async () => {
+    if (!confirm('Are you sure you want to finalize all draft invoices from yesterday? This action cannot be undone.')) {
+      return;
+    }
+    
+    try {
+      setFinalizingDrafts(true);
+      setFinalizeMessage('');
+      const res = await api.post('/invoices/finalize-drafts');
+      setFinalizeMessage(res.data.message || `Successfully finalized ${res.data.finalizedCount || 0} draft invoice(s)`);
+    } catch (err) {
+      setFinalizeMessage(err.response?.data?.message || 'Failed to finalize drafts');
+    } finally {
+      setFinalizingDrafts(false);
+    }
   };
 
   const handleChangePassword = async (e) => {
@@ -63,6 +82,42 @@ export default function SettingsPage() {
 
   return (
     <div className="grid" style={{ gap: '1rem' }}>
+      {/* Header */}
+      <div className="card">
+        <h3 style={{ margin: 0 }}>Settings</h3>
+      </div>
+
+      {/* End of Day Operations - Only for Admin */}
+      {user?.role === 'admin' && (
+        <div className="card">
+          <h3>End of Day Operations</h3>
+          <p style={{ color: '#94a3b8', marginBottom: '1rem', fontSize: '0.9rem' }}>
+            Finalize all draft invoices from yesterday. This should be done at the start of each day.
+          </p>
+          {finalizeMessage && (
+            <div style={{
+              padding: '0.75rem',
+              marginBottom: '1rem',
+              borderRadius: '8px',
+              background: finalizeMessage.includes('Successfully') ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+              border: `1px solid ${finalizeMessage.includes('Successfully') ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+              color: finalizeMessage.includes('Successfully') ? '#86efac' : '#fca5a5',
+              fontSize: '0.9rem'
+            }}>
+              {finalizeMessage}
+            </div>
+          )}
+          <button
+            className="btn"
+            onClick={handleFinalizeDrafts}
+            disabled={finalizingDrafts}
+            style={{ width: '100%' }}
+          >
+            {finalizingDrafts ? 'Finalizing...' : 'Finalize Draft Invoices'}
+          </button>
+        </div>
+      )}
+
       {/* Change Password Section - Available for all roles */}
       <div className="card">
         <h3>Change Password</h3>
@@ -169,7 +224,7 @@ export default function SettingsPage() {
                 <label>Role</label>
                 <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                   <option value="admin">Admin</option>
-                  <option value="accountant">Accountant</option>
+                  <option value="sub_admin">Sub Admin</option>
                 </select>
               </div>
               <button className="btn">Create</button>

@@ -7,6 +7,8 @@ import Payment from './models/Payment.js';
 import AuditLog from './models/AuditLog.js';
 import Customer from './models/Customer.js';
 import Product from './models/Product.js';
+import Stock from './models/Stock.js';
+import Supplier from './models/Supplier.js';
 
 dotenv.config();
 
@@ -27,6 +29,8 @@ async function resetAllData() {
     console.log('  - All Audit Logs');
     console.log('  - All Customers');
     console.log('  - All Products');
+    console.log('  - All Stocks');
+    console.log('  - All Suppliers');
     console.log('\nThis will NOT delete:');
     console.log('  - Users');
     
@@ -38,6 +42,8 @@ async function resetAllData() {
     const auditLogCount = await AuditLog.countDocuments();
     const customerCount = await Customer.countDocuments();
     const productCount = await Product.countDocuments();
+    const stockCount = await Stock.countDocuments();
+    const supplierCount = await Supplier.countDocuments();
 
     console.log('\nCurrent data counts:');
     console.log(`  Invoices: ${invoiceCount}`);
@@ -47,8 +53,10 @@ async function resetAllData() {
     console.log(`  Audit Logs: ${auditLogCount}`);
     console.log(`  Customers: ${customerCount}`);
     console.log(`  Products: ${productCount}`);
+    console.log(`  Stocks: ${stockCount}`);
+    console.log(`  Suppliers: ${supplierCount}`);
 
-    if (invoiceCount === 0 && expenseCount === 0 && purchaseCount === 0 && paymentCount === 0 && auditLogCount === 0 && customerCount === 0 && productCount === 0) {
+    if (invoiceCount === 0 && expenseCount === 0 && purchaseCount === 0 && paymentCount === 0 && auditLogCount === 0 && customerCount === 0 && productCount === 0 && stockCount === 0 && supplierCount === 0) {
       console.log('\n✅ No data to delete. Database is already empty.');
       await mongoose.connection.close();
       return;
@@ -78,7 +86,13 @@ async function resetAllData() {
     const productResult = await Product.deleteMany({});
     console.log(`✅ Deleted ${productResult.deletedCount} products`);
 
-    console.log('\n✅ All transactional data, customers, and products have been reset!');
+    const stockResult = await Stock.deleteMany({});
+    console.log(`✅ Deleted ${stockResult.deletedCount} stocks`);
+
+    const supplierResult = await Supplier.deleteMany({});
+    console.log(`✅ Deleted ${supplierResult.deletedCount} suppliers`);
+
+    console.log('\n✅ All transactional data, customers, products, stocks, and suppliers have been reset!');
     console.log('✅ Only Users remain intact.');
 
   } catch (error) {

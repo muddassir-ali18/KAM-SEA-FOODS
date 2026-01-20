@@ -1,0 +1,1000 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api/client.js';
+import { exportToExcel } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
+import { useAuth } from '../hooks/useAuth.jsx';
+
+export default function CollectionsPage() {
+  const { user } = useAuth();
+  const [collections, setCollections] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [form, setForm] = useState({
+    customerId: '',
+    amount: '',
+    paymentDate: new Date().toISOString().split('T')[0],
+    paymentMethod: 'cash',
+    notes: '',
+    invoiceId: ''
+  });
+  const [formLoading, setFormLoading] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [selectedCustomerBalance, setSelectedCustomerBalance] = useState(null);
+
+  const currency = (amount = 0) => {
+    return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
+  };
+
+  const formatDate = (date) => {
+    if (!date) return '-';
+    return new Date(date).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
+  const load = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const [collectionsRes, customersRes] = await Promise.all([
+        api.get('/collections'),
+        api.get('/customers')
+      ]);
+      setCollections(collectionsRes.data || []);
+      setCustomers(customersRes.data || []);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setError(err.response?.data?.message || 'Failed to load collections');
+      console.error('Error loading collections:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const resetForm = () => {
+    setForm({
+      customerId: '',
+      amount: '',
+      paymentDate: new Date().toISOString().split('T')[0],
+      paymentMethod: 'cash',
+      notes: '',
+      invoiceId: ''
+    });
+    setFormError('');
+    setSelectedCustomerBalance(null);
+  };
+
+  // Load customer balance due when customer is selected
+  useEffect(() => {
+    if (form.customerId) {
+      const customer = customers.find(c => c._id === form.customerId);
+      if (customer) {
+        // Balance Due = Total outstanding amount (balance field)
+        setSelectedCustomerBalance(customer.balance || 0);
+      } else {
+        setSelectedCustomerBalance(null);
+      }
+    } else {
+      setSelectedCustomerBalance(null);
+    }
+  }, [form.customerId, customers]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.customerId || !form.amount) {
+      setFormError('Please fill all required fields');
+      return;
+    }
+
+    setFormLoading(true);
+    setFormError('');
+
+    try {
+      await api.post('/collections', {
+        ...form,
+        amount: parseFloat(form.amount)
+      });
+      resetForm();
+      setShowAddForm(false);
+      // Reload both collections and customers to update balance due
+      await Promise.all([
+        api.get('/collections').then(res => setCollections(res.data || [])),
+        api.get('/customers').then(res => setCustomers(res.data || []))
+      ]);
+    } catch (err) {
+      setFormError(err.response?.data?.message || 'Failed to create collection');
+      console.error('Error creating collection:', err);
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  const remove = async (id) => {
+    if (!confirm('Delete this collection entry?')) return;
+    try {
+      await api.delete(`/collections/${id}`);
+      load();
+    } catch (err) {
+      alert('Error: ' + (err.response?.data?.message || err.message));
+    }
+  };
+
+  const handlePrintPreview = () => {
+    const printData = filteredCollections.map(c => ({
+      'Customer': c.customerId?.name || 'Unknown',
+      'Amount': c.amount || 0,
+      'Payment Date': formatDate(c.paymentDate),
+      'Payment Method': c.paymentMethod || 'cash',
+      'Entered By': c.enteredBy?.username || 'Unknown',
+      'Notes': c.notes || ''
+    }));
+    printPreview(printData, 'Collections');
+  };
+
+  const handleExport = () => {
+    const excelData = filteredCollections.map(c => ({
+      'Customer': c.customerId?.name || 'Unknown',
+      'Amount': c.amount || 0,
+      'Payment Date': formatDate(c.paymentDate),
+      'Payment Method': c.paymentMethod || 'cash',
+      'Entered By': c.enteredBy?.username || 'Unknown',
+      'Role': c.enteredBy?.role || '',
+      'Notes': c.notes || ''
+    }));
+    exportToExcel(excelData, 'collections', Object.keys(excelData[0] || {}));
+  };
+
+  // Filter collections based on search term
+  const filteredCollections = collections.filter(c => {
+    if (!searchTerm) return true;
+    const search = searchTerm.toLowerCase();
+    return (
+      (c.customerId?.name || '').toLowerCase().includes(search) ||
+      (c.enteredBy?.username || '').toLowerCase().includes(search) ||
+      (c.paymentMethod || '').toLowerCase().includes(search) ||
+      (c.notes || '').toLowerCase().includes(search)
+    );
+  });
+
+  // Calculate summary statistics
+  const summary = collections.reduce((acc, c) => {
+    acc.totalAmount += c.amount || 0;
+    acc.totalCount += 1;
+    return acc;
+  }, { totalAmount: 0, totalCount: 0 });
+
+  if (loading && collections.length === 0) {
+    return (
+      <div style={{ padding: '2rem' }}>
+        <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
+          <div style={{ 
+            width: '50px', 
+            height: '50px', 
+            border: '4px solid rgba(34, 211, 238, 0.2)', 
+            borderTop: '4px solid #22d3ee', 
+            borderRadius: '50%', 
+            animation: 'spin 1s linear infinite',
+            margin: '0 auto 1rem auto'
+          }}></div>
+          <p style={{ color: '#94a3b8' }}>Loading collections...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      <style>{`
+        @keyframes slideDown {
+          from {
+            opacity: 0;
+            transform: translateY(-20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+      `}</style>
+      
+      {/* Header Section */}
+      <div>
+        <div style={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'flex-end',
+          marginBottom: '2rem',
+          flexWrap: 'wrap',
+          gap: '1rem'
+        }}>
+          <div style={{ flex: 1, minWidth: '200px' }}>
+            <h1 style={{ 
+              margin: 0, 
+              fontSize: '2.5rem', 
+              fontWeight: '800', 
+              background: 'linear-gradient(90deg, #e2e8f0, #cbd5e1)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              backgroundClip: 'text',
+              marginBottom: '0.5rem'
+            }}>
+              Collections
+            </h1>
+            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem' }}>
+              Record payments received from customers
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button 
+              className="btn secondary" 
+              onClick={handlePrintPreview}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+               Print Preview
+            </button>
+            <button 
+              className="btn secondary" 
+              onClick={handleExport}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+               Save as Excel
+            </button>
+          </div>
+        </div>
+
+        {/* Summary Cards */}
+        <div style={{ 
+          display: 'grid', 
+          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gap: '1rem',
+          marginBottom: '2rem'
+        }}>
+          <div style={{
+            background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
+            border: '1px solid rgba(226, 232, 240, 0.1)',
+            borderRadius: '12px',
+            padding: '1.5rem',
+            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+          }}>
+            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Collected</p>
+            <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#86efac' }}>
+              {currency(summary.totalAmount)}
+            </p>
+          </div>
+          <div style={{
+            background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
+            border: '1px solid rgba(226, 232, 240, 0.1)',
+            borderRadius: '12px',
+            padding: '1.5rem',
+            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+          }}>
+            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Entries</p>
+            <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#60a5fa' }}>
+              {summary.totalCount}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="card" style={{ 
+          background: 'rgba(239, 68, 68, 0.15)', 
+          borderColor: 'rgba(239, 68, 68, 0.3)',
+          padding: '1.5rem',
+          borderRadius: '12px'
+        }}>
+          <p style={{ color: '#fca5a5', margin: 0 }}>{error}</p>
+        </div>
+      )}
+
+      {/* Search and Add Collection Section */}
+      <div style={{ 
+        display: 'flex', 
+        flexDirection: 'column',
+        gap: '1.5rem'
+      }}>
+        {/* Search Bar and Add Button */}
+        <div style={{
+          display: 'flex',
+          gap: '1rem',
+          alignItems: 'center',
+          flexWrap: 'wrap'
+        }}>
+          <div style={{ flex: 1, minWidth: '300px', position: 'relative' }}>
+            <input
+              type="text"
+              placeholder="🔍 Search by customer, entered by, payment method, or notes..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '0.875rem 1rem 0.875rem 3rem',
+                paddingRight: searchTerm ? '3rem' : '1rem',
+                borderRadius: '12px',
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(226, 232, 240, 0.2)',
+                color: '#e2e8f0',
+                fontSize: '0.95rem',
+                transition: 'all 0.2s ease'
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#22d3ee';
+                e.target.style.background = 'rgba(255, 255, 255, 0.1)';
+                e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = 'rgba(226, 232, 240, 0.2)';
+                e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                e.target.style.boxShadow = 'none';
+              }}
+            />
+            <span style={{
+              position: 'absolute',
+              left: '1rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: '#94a3b8',
+              fontSize: '1.1rem',
+              pointerEvents: 'none'
+            }}>🔍</span>
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                style={{
+                  position: 'absolute',
+                  right: '0.75rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'rgba(239, 68, 68, 0.2)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  borderRadius: '6px',
+                  width: '24px',
+                  height: '24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: '#fca5a5',
+                  fontSize: '0.875rem',
+                  padding: 0,
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.background = 'rgba(239, 68, 68, 0.3)';
+                  e.target.style.borderColor = 'rgba(239, 68, 68, 0.5)';
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.background = 'rgba(239, 68, 68, 0.2)';
+                  e.target.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+                }}
+                title="Clear search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="btn"
+            style={{
+              background: showAddForm ? 'linear-gradient(90deg, #1d4ed8, #1e40af)' : 'linear-gradient(90deg, #2563eb, #22d3ee)',
+              border: 'none',
+              padding: '0.875rem 1.75rem',
+              borderRadius: '12px',
+              fontWeight: '600',
+              fontSize: '0.95rem',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              whiteSpace: 'nowrap'
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.transform = 'translateY(-2px)';
+              e.target.style.boxShadow = '0 6px 12px rgba(37, 99, 235, 0.35)';
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.transform = 'translateY(0)';
+              e.target.style.boxShadow = '0 4px 6px rgba(37, 99, 235, 0.25)';
+            }}
+          >
+            {showAddForm ? '✕ Close Form' : '✨ Add Collection'}
+          </button>
+        </div>
+
+        {/* Add Collection Form - Collapsible */}
+        {showAddForm && (
+          <div className="card" style={{ 
+            width: '100%',
+            background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(34, 211, 238, 0.05) 100%)',
+            border: '2px solid rgba(37, 99, 235, 0.2)',
+            borderRadius: '16px',
+            padding: '2.5rem',
+            boxShadow: '0 20px 40px rgba(37, 99, 235, 0.2)',
+            animation: 'slideDown 0.3s ease-out'
+          }}>
+            <h2 style={{ 
+              margin: '0 0 2rem 0',
+              fontSize: '1.75rem',
+              fontWeight: '800',
+              color: '#e2e8f0',
+              borderBottom: '2px solid rgba(226, 232, 240, 0.2)',
+              paddingBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem'
+            }}>
+              <span style={{ 
+                width: '5px', 
+                height: '28px', 
+                background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
+                borderRadius: '3px',
+                display: 'inline-block'
+              }}></span>
+              Add New Collection
+            </h2>
+            {formError && (
+              <div style={{ 
+                background: 'rgba(239, 68, 68, 0.15)', 
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                borderRadius: '8px',
+                padding: '1rem',
+                marginBottom: '1.5rem'
+              }}>
+                <p style={{ color: '#fca5a5', margin: 0, fontSize: '0.9rem' }}>{formError}</p>
+              </div>
+            )}
+            <form style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }} onSubmit={submit}>
+              <div>
+                <label style={{ 
+                  display: 'block', 
+                  marginBottom: '0.5rem',
+                  fontSize: '0.9rem',
+                  fontWeight: '600',
+                  color: '#cbd5e1'
+                }}>
+                  Customer *
+                </label>
+                <select
+                  value={form.customerId}
+                  onChange={(e) => setForm({ ...form, customerId: e.target.value })}
+                  required
+                  style={{ 
+                    width: '100%', 
+                    padding: '0.875rem 1rem',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(226, 232, 240, 0.12)',
+                    color: '#e2e8f0',
+                    fontSize: '0.95rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = '#22d3ee';
+                    e.target.style.background = 'rgba(255, 255, 255, 0.08)';
+                    e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
+                    e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                    e.target.style.boxShadow = 'none';
+                  }}
+                >
+                  <option value="">Select Customer</option>
+                  {customers.map(c => (
+                    <option key={c._id} value={c._id} style={{ background: '#1e293b', color: '#e2e8f0' }}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedCustomerBalance !== null && (
+                  <div style={{
+                    marginTop: '0.75rem',
+                    padding: '0.875rem 1rem',
+                    borderRadius: '10px',
+                    background: 'rgba(250, 204, 21, 0.1)',
+                    border: '1px solid rgba(250, 204, 21, 0.2)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center'
+                  }}>
+                    <span style={{ 
+                      fontSize: '0.9rem', 
+                      color: '#cbd5e1',
+                      fontWeight: '600'
+                    }}>
+                      Balance Due:
+                    </span>
+                    <span style={{ 
+                      fontSize: '1.1rem', 
+                      color: selectedCustomerBalance > 0 ? '#fca5a5' : '#86efac',
+                      fontWeight: '700',
+                      fontFamily: 'monospace'
+                    }}>
+                      {currency(selectedCustomerBalance)}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div>
+                  <label style={{ 
+                    display: 'block', 
+                    marginBottom: '0.5rem',
+                    fontSize: '0.9rem',
+                    fontWeight: '600',
+                    color: '#cbd5e1'
+                  }}>
+                    Amount *
+                  </label>
+                  <input 
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={form.amount} 
+                    onChange={(e) => setForm({ ...form, amount: e.target.value })} 
+                    required
+                    style={{ 
+                      width: '100%', 
+                      padding: '0.875rem 1rem',
+                      borderRadius: '10px',
+                      background: 'rgba(255, 255, 255, 0.06)',
+                      border: '1px solid rgba(226, 232, 240, 0.12)',
+                      color: '#e2e8f0',
+                      fontSize: '0.95rem',
+                      transition: 'all 0.2s ease'
+                    }}
+                    onFocus={(e) => {
+                      e.target.style.borderColor = '#22d3ee';
+                      e.target.style.background = 'rgba(255, 255, 255, 0.08)';
+                      e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+                    }}
+                    onBlur={(e) => {
+                      e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
+                      e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                      e.target.style.boxShadow = 'none';
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ 
+                    display: 'block', 
+                    marginBottom: '0.5rem',
+                    fontSize: '0.9rem',
+                    fontWeight: '600',
+                    color: '#cbd5e1'
+                  }}>
+                    Payment Date *
+                  </label>
+                  <input 
+                    type="date"
+                    value={form.paymentDate} 
+                    onChange={(e) => setForm({ ...form, paymentDate: e.target.value })} 
+                    required
+                    style={{ 
+                      width: '100%', 
+                      padding: '0.875rem 1rem',
+                      borderRadius: '10px',
+                      background: 'rgba(255, 255, 255, 0.06)',
+                      border: '1px solid rgba(226, 232, 240, 0.12)',
+                      color: '#e2e8f0',
+                      fontSize: '0.95rem',
+                      transition: 'all 0.2s ease'
+                    }}
+                    onFocus={(e) => {
+                      e.target.style.borderColor = '#22d3ee';
+                      e.target.style.background = 'rgba(255, 255, 255, 0.08)';
+                      e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+                    }}
+                    onBlur={(e) => {
+                      e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
+                      e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                      e.target.style.boxShadow = 'none';
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label style={{ 
+                  display: 'block', 
+                  marginBottom: '0.5rem',
+                  fontSize: '0.9rem',
+                  fontWeight: '600',
+                  color: '#cbd5e1'
+                }}>
+                  Payment Method
+                </label>
+                <select
+                  value={form.paymentMethod}
+                  onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
+                  style={{ 
+                    width: '100%', 
+                    padding: '0.875rem 1rem',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(226, 232, 240, 0.12)',
+                    color: '#e2e8f0',
+                    fontSize: '0.95rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = '#22d3ee';
+                    e.target.style.background = 'rgba(255, 255, 255, 0.08)';
+                    e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
+                    e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                    e.target.style.boxShadow = 'none';
+                  }}
+                >
+                  <option value="cash" style={{ background: '#1e293b', color: '#e2e8f0' }}>Cash</option>
+                  <option value="bank" style={{ background: '#1e293b', color: '#e2e8f0' }}>Bank</option>
+                  <option value="upi" style={{ background: '#1e293b', color: '#e2e8f0' }}>UPI</option>
+                  <option value="cheque" style={{ background: '#1e293b', color: '#e2e8f0' }}>Cheque</option>
+                  <option value="other" style={{ background: '#1e293b', color: '#e2e8f0' }}>Other</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ 
+                  display: 'block', 
+                  marginBottom: '0.5rem',
+                  fontSize: '0.9rem',
+                  fontWeight: '600',
+                  color: '#cbd5e1'
+                }}>
+                  Notes
+                </label>
+                <textarea
+                  rows="3"
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  style={{ 
+                    width: '100%', 
+                    padding: '0.875rem 1rem',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(226, 232, 240, 0.12)',
+                    color: '#e2e8f0',
+                    fontSize: '0.95rem',
+                    transition: 'all 0.2s ease',
+                    resize: 'vertical',
+                    fontFamily: 'inherit'
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = '#22d3ee';
+                    e.target.style.background = 'rgba(255, 255, 255, 0.08)';
+                    e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
+                    e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                    e.target.style.boxShadow = 'none';
+                  }}
+                />
+              </div>
+              <button 
+                type="submit" 
+                className="btn"
+                disabled={formLoading}
+                style={{
+                  background: formLoading ? 'rgba(37, 99, 235, 0.5)' : 'linear-gradient(90deg, #2563eb, #22d3ee)',
+                  border: 'none',
+                  padding: '0.875rem 1.5rem',
+                  borderRadius: '10px',
+                  fontWeight: '600',
+                  fontSize: '0.95rem',
+                  cursor: formLoading ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.2s ease',
+                  alignSelf: 'flex-start'
+                }}
+                onMouseEnter={(e) => {
+                  if (!formLoading) {
+                    e.target.style.transform = 'translateY(-2px)';
+                    e.target.style.boxShadow = '0 6px 12px rgba(37, 99, 235, 0.35)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.transform = 'translateY(0)';
+                  e.target.style.boxShadow = '0 4px 6px rgba(37, 99, 235, 0.25)';
+                }}
+              >
+                {formLoading ? 'Submitting...' : 'Submit Collection'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Collections Table */}
+        <div className="card" style={{ 
+          padding: 0,
+          width: '100%',
+          maxWidth: '100%',
+          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.6) 100%)',
+          border: '2px solid rgba(226, 232, 240, 0.2)',
+          borderRadius: '16px',
+          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.4)',
+          overflow: 'hidden'
+        }}>
+          <div style={{ 
+            padding: '1.5rem', 
+            borderBottom: '2px solid rgba(226, 232, 240, 0.12)',
+            background: 'rgba(255, 255, 255, 0.02)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+              <div>
+                <h2 style={{ 
+                  margin: 0, 
+                  marginBottom: '0.5rem',
+                  fontSize: '1.5rem',
+                  fontWeight: '700',
+                  color: '#f8fafc',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem'
+                }}>
+                  <span style={{ 
+                    width: '4px', 
+                    height: '24px', 
+                    background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
+                    borderRadius: '2px',
+                    display: 'inline-block'
+                  }}></span>
+                  Collection Records
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8' }}>
+                  {loading ? 'Loading...' : searchTerm 
+                    ? `${filteredCollections.length} of ${collections.length} collection${collections.length !== 1 ? 's' : ''} found`
+                    : `${collections.length} collection${collections.length !== 1 ? 's' : ''}`}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div style={{ 
+            overflowX: 'auto', 
+            overflowY: 'visible',
+            width: '100%',
+            background: 'rgba(15, 23, 42, 0.3)'
+          }}>
+            {loading ? (
+              <div style={{ 
+                padding: '4rem', 
+                textAlign: 'center', 
+                color: '#94a3b8',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '1rem'
+              }}>
+                <div style={{ 
+                  width: '50px', 
+                  height: '50px', 
+                  border: '4px solid rgba(34, 211, 238, 0.2)', 
+                  borderTop: '4px solid #22d3ee', 
+                  borderRadius: '50%', 
+                  animation: 'spin 1s linear infinite'
+                }}></div>
+                <p style={{ margin: 0 }}>Loading collections...</p>
+              </div>
+            ) : filteredCollections.length === 0 ? (
+              <div style={{ 
+                padding: '4rem', 
+                textAlign: 'center', 
+                color: '#94a3b8'
+              }}>
+                <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>💵</div>
+                <p style={{ margin: 0, fontSize: '1.1rem', marginBottom: '0.5rem' }}>
+                  {searchTerm ? 'No collections found matching your search.' : 'No collections found.'}
+                </p>
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    style={{
+                      marginTop: '1rem',
+                      padding: '0.5rem 1rem',
+                      background: 'rgba(37, 99, 235, 0.2)',
+                      border: '1px solid rgba(37, 99, 235, 0.3)',
+                      borderRadius: '8px',
+                      color: '#60a5fa',
+                      cursor: 'pointer',
+                      fontSize: '0.875rem',
+                      fontWeight: '600'
+                    }}
+                  >
+                    Clear Search
+                  </button>
+                )}
+                {!searchTerm && (
+                  <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.9rem' }}>
+                    Add a collection using the form above.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <table className="table" style={{ margin: 0 }}>
+                <thead>
+                  <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
+                    <th style={{ 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
+                      textAlign: 'left',
+                      color: '#cbd5e1', 
+                      fontWeight: '600', 
+                      fontSize: '0.875rem', 
+                      textTransform: 'uppercase', 
+                      letterSpacing: '0.05em'
+                    }}>Customer</th>
+                    <th style={{ 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
+                      textAlign: 'right',
+                      color: '#cbd5e1', 
+                      fontWeight: '600', 
+                      fontSize: '0.875rem', 
+                      textTransform: 'uppercase', 
+                      letterSpacing: '0.05em'
+                    }}>Amount</th>
+                    <th style={{ 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
+                      textAlign: 'left',
+                      color: '#cbd5e1', 
+                      fontWeight: '600', 
+                      fontSize: '0.875rem', 
+                      textTransform: 'uppercase', 
+                      letterSpacing: '0.05em'
+                    }}>Payment Date</th>
+                    <th style={{ 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
+                      textAlign: 'left',
+                      color: '#cbd5e1', 
+                      fontWeight: '600', 
+                      fontSize: '0.875rem', 
+                      textTransform: 'uppercase', 
+                      letterSpacing: '0.05em'
+                    }}>Payment Method</th>
+                    <th style={{ 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
+                      textAlign: 'left',
+                      color: '#cbd5e1', 
+                      fontWeight: '600', 
+                      fontSize: '0.875rem', 
+                      textTransform: 'uppercase', 
+                      letterSpacing: '0.05em'
+                    }}>Entered By</th>
+                    <th style={{ 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
+                      textAlign: 'left',
+                      color: '#cbd5e1', 
+                      fontWeight: '600', 
+                      fontSize: '0.875rem', 
+                      textTransform: 'uppercase', 
+                      letterSpacing: '0.05em'
+                    }}>Notes</th>
+                    <th style={{ 
+                      padding: '0.75rem 1rem', 
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
+                      textAlign: 'center',
+                      color: '#cbd5e1', 
+                      fontWeight: '600', 
+                      fontSize: '0.875rem', 
+                      textTransform: 'uppercase', 
+                      letterSpacing: '0.05em'
+                    }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCollections.map((c, index) => (
+                    <tr 
+                      key={c._id}
+                      style={{ 
+                        borderBottom: index < filteredCollections.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
+                        transition: 'all 0.2s ease'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'transparent';
+                      }}
+                    >
+                      <td style={{ 
+                        padding: '0.75rem 1rem',
+                        fontWeight: '600',
+                        color: '#e2e8f0'
+                      }}>
+                        {c.customerId?.name || 'Unknown'}
+                      </td>
+                      <td style={{ 
+                        padding: '0.75rem 1rem',
+                        textAlign: 'right',
+                        fontFamily: 'monospace',
+                        fontWeight: '700',
+                        color: '#86efac'
+                      }}>
+                        {currency(c.amount)}
+                      </td>
+                      <td style={{ 
+                        padding: '0.75rem 1rem',
+                        color: '#cbd5e1',
+                        fontSize: '0.875rem'
+                      }}>
+                        {formatDate(c.paymentDate)}
+                      </td>
+                      <td style={{ 
+                        padding: '0.75rem 1rem',
+                        color: '#cbd5e1',
+                        textTransform: 'capitalize'
+                      }}>
+                        {c.paymentMethod || 'cash'}
+                      </td>
+                      <td style={{ 
+                        padding: '0.75rem 1rem',
+                        color: '#e2e8f0'
+                      }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                          <span style={{ fontWeight: '600' }}>{c.enteredBy?.username || 'Unknown'}</span>
+                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'capitalize' }}>
+                            {c.enteredBy?.role || ''}
+                          </span>
+                        </div>
+                      </td>
+                      <td style={{ 
+                        padding: '0.75rem 1rem',
+                        color: '#cbd5e1',
+                        fontSize: '0.875rem'
+                      }}>
+                        {c.notes || '-'}
+                      </td>
+                      <td style={{ 
+                        padding: '0.75rem 1rem',
+                        textAlign: 'center'
+                      }}>
+                        <button 
+                          className="btn secondary" 
+                          onClick={() => remove(c._id)}
+                          style={{ 
+                            padding: '0.5rem 1rem',
+                            fontSize: '0.85rem',
+                            background: 'rgba(239, 68, 68, 0.15)',
+                            color: '#fca5a5',
+                            border: '1px solid rgba(239, 68, 68, 0.3)',
+                            transition: 'all 0.2s ease'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.target.style.background = 'rgba(239, 68, 68, 0.25)';
+                            e.target.style.borderColor = 'rgba(239, 68, 68, 0.5)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.target.style.background = 'rgba(239, 68, 68, 0.15)';
+                            e.target.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

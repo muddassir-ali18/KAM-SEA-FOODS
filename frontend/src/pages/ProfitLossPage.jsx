@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
+import { exportToExcel } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 
 export default function ProfitLossPage() {
   const [data, setData] = useState(null);
@@ -25,9 +27,9 @@ export default function ProfitLossPage() {
   const rangeLabels = {
     today: 'Today',
     '7d': 'Last 7 Days',
-    mtd: 'Month to Date',
-    qtd: 'Quarter to Date',
-    ytd: 'Year to Date',
+    mtd: 'This Month',
+    qtd: 'This Quarter',
+    ytd: 'This Year',
     all: 'All Time'
   };
 
@@ -63,12 +65,12 @@ export default function ProfitLossPage() {
         <div style={{ 
           display: 'flex', 
           justifyContent: 'space-between', 
-          alignItems: 'center',
+          alignItems: 'flex-end',
           marginBottom: '2rem',
           flexWrap: 'wrap',
           gap: '1rem'
         }}>
-          <div>
+          <div style={{ flex: 1, minWidth: '200px' }}>
             <h1 style={{ 
               margin: 0, 
               fontSize: '2.5rem', 
@@ -85,46 +87,88 @@ export default function ProfitLossPage() {
               Financial summary: Sales - Purchases - Expenses = Profit
             </p>
           </div>
-          <div style={{ 
-            display: 'flex', 
-            gap: '0.5rem', 
-            flexWrap: 'wrap',
-            background: 'rgba(255, 255, 255, 0.04)',
-            padding: '0.5rem',
-            borderRadius: '12px',
-            border: '1px solid rgba(226, 232, 240, 0.1)'
-          }}>
-            {Object.entries(rangeLabels).map(([key, label]) => (
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ 
+              display: 'flex', 
+              gap: '0.5rem', 
+              flexWrap: 'wrap',
+              background: 'rgba(255, 255, 255, 0.04)',
+              padding: '0.5rem',
+              borderRadius: '12px',
+              border: '1px solid rgba(226, 232, 240, 0.1)'
+            }}>
+              {Object.entries(rangeLabels).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setRange(key)}
+                  style={{
+                    padding: '0.5rem 1rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: range === key 
+                      ? 'linear-gradient(90deg, #2563eb, #22d3ee)' 
+                      : 'rgba(255, 255, 255, 0.06)',
+                    color: range === key ? '#ffffff' : '#cbd5e1',
+                    fontSize: '0.875rem',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease'
+                  }}
+                  onMouseEnter={(e) => {
+                    if (range !== key) {
+                      e.target.style.background = 'rgba(255, 255, 255, 0.1)';
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (range !== key) {
+                      e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                    }
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <button
-                key={key}
-                onClick={() => setRange(key)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: range === key 
-                    ? 'linear-gradient(90deg, #2563eb, #22d3ee)' 
-                    : 'rgba(255, 255, 255, 0.06)',
-                  color: range === key ? '#ffffff' : '#cbd5e1',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
+                onClick={() => {
+                  const printData = [
+                    {
+                      'Range': rangeLabels[range],
+                      'Sales (Revenue)': data.sales || 0,
+                      'Purchases': data.purchases || 0,
+                      'Amount (Sales - Purchases)': data.amount || 0,
+                      'Expenses': data.expenses || 0,
+                      'Profit (Amount - Expenses)': data.profit || 0
+                    }
+                  ];
+                  printPreview(printData, `Profit & Loss - ${rangeLabels[range]}`);
                 }}
-                onMouseEnter={(e) => {
-                  if (range !== key) {
-                    e.target.style.background = 'rgba(255, 255, 255, 0.1)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (range !== key) {
-                    e.target.style.background = 'rgba(255, 255, 255, 0.06)';
-                  }
-                }}
+                className="btn secondary"
+                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
               >
-                {label}
+                Print Preview
               </button>
-            ))}
+              <button
+                onClick={() => {
+                  const excelData = [
+                    {
+                      'Range': rangeLabels[range],
+                      'Sales (Revenue)': data.sales || 0,
+                      'Purchases': data.purchases || 0,
+                      'Amount (Sales - Purchases)': data.amount || 0,
+                      'Expenses': data.expenses || 0,
+                      'Profit (Amount - Expenses)': data.profit || 0
+                    }
+                  ];
+                  exportToExcel(excelData, `profit_loss_${range}`, Object.keys(excelData[0] || {}));
+                }}
+                className="btn secondary"
+                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+              >
+                 Save as Excel
+              </button>
+            </div>
           </div>
         </div>
       </div>

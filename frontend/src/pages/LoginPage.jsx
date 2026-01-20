@@ -1,47 +1,81 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.jsx';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [loginType, setLoginType] = useState('admin'); // 'admin' or 'accountant'
+  const [loginType, setLoginType] = useState('admin'); // 'admin' or 'sub_admin'
   const [localError, setLocalError] = useState('');
   const { login, loading, error, user } = useAuth();
   const navigate = useNavigate();
+  const previousUserRef = useRef(null);
+  const hasRedirectedRef = useRef(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLocalError('');
+    hasRedirectedRef.current = false;
     await login(username, password);
   };
 
+  // Handle redirect only when user state changes (login/logout), not when loginType changes
   useEffect(() => {
-    if (user) {
-      // Check if user role matches selected login type
-      if (loginType === 'admin' && user.role !== 'admin') {
-        setLocalError('This account is not authorized for admin access');
+    if (!user) {
+      // User logged out or no user - reset flags
+      previousUserRef.current = null;
+      hasRedirectedRef.current = false;
+      return;
+    }
+
+    // Check if user just logged in (changed from null/undefined to a user object)
+    const userJustLoggedIn = !previousUserRef.current && user;
+    const userWasAlreadyLoggedIn = previousUserRef.current && user;
+    
+    // Update the ref to track previous user state
+    previousUserRef.current = user;
+
+      // If user is already logged in from a previous session and we haven't redirected yet
+      if (userWasAlreadyLoggedIn && !hasRedirectedRef.current) {
+        // Only redirect once on initial mount if user is already logged in
+        hasRedirectedRef.current = true;
+        if (user.role === 'admin') {
+          navigate('/', { replace: true });
+        } else if (user.role === 'sub_admin') {
+          navigate('/accountant', { replace: true });
+        } else if (user.role === 'staff') {
+          navigate('/collections', { replace: true });
+        }
         return;
       }
-      if (loginType === 'accountant' && user.role !== 'accountant') {
-        setLocalError('This account is not authorized for accountant access');
+
+    // Only process redirect if user just logged in (not when loginType changes)
+    if (userJustLoggedIn) {
+      // Check if user role matches selected login type
+      if (loginType === 'admin' && user.role !== 'admin') {
+        setLocalError('This account is not authorized for admin access. Please select Sub Admin login type.');
+        return;
+      }
+      if (loginType === 'accountant' && user.role !== 'sub_admin') {
+        setLocalError('This account is not authorized for sub admin access. Please select Admin login type.');
         return;
       }
       
       // Clear any errors if role matches
       setLocalError('');
+      hasRedirectedRef.current = true;
       
-      // Small delay to ensure state is updated
-      setTimeout(() => {
-        // Redirect based on role
-        if (user.role === 'admin') {
-          navigate('/', { replace: true });
-        } else if (user.role === 'accountant') {
-          navigate('/accountant', { replace: true });
-        }
-      }, 100);
+      // Redirect based on role
+      if (user.role === 'admin') {
+        navigate('/', { replace: true });
+      } else if (user.role === 'sub_admin') {
+        navigate('/accountant', { replace: true });
+      } else if (user.role === 'staff') {
+        navigate('/collections', { replace: true });
+      }
     }
-  }, [user, navigate, loginType]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, navigate]); // Removed loginType from dependencies to prevent redirect on login type change
 
   return (
     <div style={{ 
@@ -50,7 +84,11 @@ export default function LoginPage() {
       alignItems: 'center', 
       justifyContent: 'center',
       background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-      padding: '2rem'
+      padding: '2rem',
+      margin: 0,
+      position: 'relative',
+      width: '100%',
+      boxSizing: 'border-box'
     }}>
       <div style={{ 
         maxWidth: 450, 
@@ -89,7 +127,10 @@ export default function LoginPage() {
         }}>
           <button
             type="button"
-            onClick={() => setLoginType('admin')}
+            onClick={() => {
+              setLoginType('admin');
+              setLocalError('');
+            }}
             style={{
               flex: 1,
               padding: '0.75rem 1rem',
@@ -109,7 +150,10 @@ export default function LoginPage() {
           </button>
           <button
             type="button"
-            onClick={() => setLoginType('accountant')}
+            onClick={() => {
+              setLoginType('accountant');
+              setLocalError('');
+            }}
             style={{
               flex: 1,
               padding: '0.75rem 1rem',
@@ -125,7 +169,7 @@ export default function LoginPage() {
               fontSize: '0.95rem'
             }}
           >
-            Accountant
+            Sub Admin
           </button>
         </div>
 
@@ -247,7 +291,7 @@ export default function LoginPage() {
               e.target.style.boxShadow = 'none';
             }}
           >
-            {loading ? 'Signing in...' : `Login as ${loginType === 'admin' ? 'Admin' : 'Accountant'}`}
+            {loading ? 'Signing in...' : `Login as ${loginType === 'admin' ? 'Admin' : 'Sub Admin'}`}
           </button>
         </form>
       </div>

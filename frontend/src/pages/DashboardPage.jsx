@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { SummaryCards } from '../components/SummaryCards.jsx';
+import { exportToExcel } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 
 export default function DashboardPage() {
   const [summary, setSummary] = useState(null);
@@ -31,9 +33,9 @@ export default function DashboardPage() {
   const rangeLabels = {
     today: 'Today',
     '7d': 'Last 7 Days',
-    mtd: 'Month to Date',
-    qtd: 'Quarter to Date',
-    ytd: 'Year to Date',
+    mtd: 'This Month',
+    qtd: 'This Quarter',
+    ytd: 'This Year',
     all: 'All Time'
   };
 
@@ -68,12 +70,12 @@ export default function DashboardPage() {
       <div style={{ 
         display: 'flex', 
         justifyContent: 'space-between', 
-        alignItems: 'center',
+        alignItems: 'flex-end',
         flexWrap: 'wrap',
         gap: '1rem',
         marginBottom: '1rem'
       }}>
-        <div>
+        <div style={{ flex: 1, minWidth: '200px' }}>
           <h1 style={{ 
             margin: 0, 
             fontSize: '2.5rem', 
@@ -90,47 +92,99 @@ export default function DashboardPage() {
             Overview of your business performance
           </p>
         </div>
-        <div style={{ 
-          display: 'flex', 
-          gap: '0.5rem', 
-          flexWrap: 'wrap',
-          background: 'rgba(255, 255, 255, 0.04)',
-          padding: '0.5rem',
-          borderRadius: '12px',
-          border: '1px solid rgba(226, 232, 240, 0.1)'
-        }}>
-          {Object.entries(rangeLabels).map(([key, label]) => (
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ 
+            display: 'flex', 
+            gap: '0.5rem', 
+            flexWrap: 'wrap',
+            background: 'rgba(255, 255, 255, 0.04)',
+            padding: '0.5rem',
+            borderRadius: '12px',
+            border: '1px solid rgba(226, 232, 240, 0.1)'
+          }}>
+            {Object.entries(rangeLabels).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setRange(key)}
+                style={{
+                  padding: '0.5rem 1rem',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: range === key 
+                    ? 'linear-gradient(90deg, #2563eb, #22d3ee)' 
+                    : 'transparent',
+                  color: range === key ? '#ffffff' : '#cbd5e1',
+                  cursor: 'pointer',
+                  fontWeight: range === key ? '600' : '500',
+                  fontSize: '0.875rem',
+                  transition: 'all 0.2s ease',
+                  boxShadow: range === key ? '0 4px 6px rgba(37, 99, 235, 0.25)' : 'none'
+                }}
+                onMouseEnter={(e) => {
+                  if (range !== key) {
+                    e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (range !== key) {
+                    e.target.style.background = 'transparent';
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
-              key={key}
-              onClick={() => setRange(key)}
-              style={{
-                padding: '0.5rem 1rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: range === key 
-                  ? 'linear-gradient(90deg, #2563eb, #22d3ee)' 
-                  : 'transparent',
-                color: range === key ? '#ffffff' : '#cbd5e1',
-                cursor: 'pointer',
-                fontWeight: range === key ? '600' : '500',
-                fontSize: '0.875rem',
-                transition: 'all 0.2s ease',
-                boxShadow: range === key ? '0 4px 6px rgba(37, 99, 235, 0.25)' : 'none'
+              onClick={() => {
+                const printData = [
+                  {
+                    'Range': rangeLabels[range],
+                    'Revenue': summary.revenue || 0,
+                    'Collected': summary.collected || 0,
+                    'Expenses': summary.expenses || 0,
+                    'Profit': summary.profit || 0,
+                    'Outstanding': (summary.revenue || 0) - (summary.collected || 0)
+                  },
+                  ...recentInvoices.map(inv => ({
+                    'Customer': inv.customerId?.name || 'Unknown',
+                    'Date': new Date(inv.issuedAt).toLocaleDateString(),
+                    'Amount': inv.totals?.total || 0,
+                  }))
+                ];
+                printPreview(printData, `Dashboard - ${rangeLabels[range]}`);
               }}
-              onMouseEnter={(e) => {
-                if (range !== key) {
-                  e.target.style.background = 'rgba(255, 255, 255, 0.06)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (range !== key) {
-                  e.target.style.background = 'transparent';
-                }
-              }}
+              className="btn secondary"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
             >
-              {label}
+               Print Preview
             </button>
-          ))}
+            <button
+              onClick={() => {
+                const excelData = [
+                  {
+                    'Range': rangeLabels[range],
+                    'Revenue': summary.revenue || 0,
+                    'Collected': summary.collected || 0,
+                    'Expenses': summary.expenses || 0,
+                    'Profit': summary.profit || 0,
+                    'Outstanding': (summary.revenue || 0) - (summary.collected || 0)
+                  },
+                  ...recentInvoices.map(inv => ({
+                    'Customer': inv.customerId?.name || 'Unknown',
+                    'Date': new Date(inv.issuedAt).toLocaleDateString(),
+                    'Amount': inv.totals?.total || 0,
+                  }))
+                ];
+                exportToExcel(excelData, `dashboard_${range}`, Object.keys(excelData[0] || {}));
+              }}
+              className="btn secondary"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              Save as Excel
+            </button>
+          </div>
         </div>
       </div>
 
@@ -207,18 +261,6 @@ export default function DashboardPage() {
                       <p style={{ margin: 0, fontWeight: '700', color: '#e2e8f0', fontSize: '1rem' }}>
                         {currency(inv.totals?.total || 0)}
                       </p>
-                      <span style={{ 
-                        fontSize: '0.75rem',
-                        padding: '0.2rem 0.5rem',
-                        borderRadius: '4px',
-                        background: inv.status === 'paid' ? 'rgba(34, 197, 94, 0.2)' : 
-                                    inv.status === 'partial' ? 'rgba(251, 191, 36, 0.2)' : 
-                                    'rgba(239, 68, 68, 0.2)',
-                        color: inv.status === 'paid' ? '#86efac' : 
-                               inv.status === 'partial' ? '#fde047' : '#fca5a5'
-                      }}>
-                        {inv.status}
-                      </span>
                     </div>
                   </div>
                 </div>

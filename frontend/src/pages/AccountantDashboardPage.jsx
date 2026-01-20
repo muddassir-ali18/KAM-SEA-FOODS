@@ -1,210 +1,152 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { readExcelFile, exportToExcel, downloadTemplate } from '../utils/excel.js';
-import { useAuth } from '../hooks/useAuth.jsx';
+import { exportToExcel } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 
 export default function AccountantDashboardPage() {
-  const { user } = useAuth();
-  const [salesData, setSalesData] = useState([]);
-  const [customers, setCustomers] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [showCustomers, setShowCustomers] = useState(false);
-  const [searchCustomer, setSearchCustomer] = useState('');
-  const fileInputRef = useRef(null);
-  const today = new Date().toISOString().split('T')[0];
+  const [invoices, setInvoices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    loadCustomers();
-  }, []);
-
-  const loadCustomers = async () => {
-    try {
-      const res = await api.get('/customers');
-      setCustomers(res.data || []);
-    } catch (err) {
-      console.error('Error loading customers:', err);
-    }
+  const formatCurrency = (amount) => {
+    return `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  const handleExcelImport = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
 
+  const loadInvoices = async () => {
     try {
       setLoading(true);
-      setError('');
-      const data = await readExcelFile(file);
-      
-      // Map Excel data to sales format
-      const mappedData = data.map((row, index) => ({
-        customerName: row['Customer Name'] || row['Customer'] || row.customerName || '',
-        invoiceNumber: row['Invoice Number'] || row['Invoice #'] || row.invoiceNumber || '',
-        date: row['Date'] || row.date || today,
-        items: [
-          {
-            description: row['Item Description'] || row['Description'] || row.description || '',
-            qty: Number(row['Quantity'] || row['Qty'] || row['KGS'] || row.qty || 1),
-            price: Number(row['Price'] || row['Rate'] || row.price || 0)
-          }
-        ],
-        expense: Number(row['Expense'] || row.expense || 0),
-        billNumber: row['B.NO'] || row['Bill Number'] || row.billNumber || '',
-        box: row['BOX'] || row.box || '',
-        total: Number(row['Total'] || row.total || 0),
-        paid: Number(row['Paid'] || row.paid || 0)
-      }));
-
-      setSalesData(mappedData);
-      setSuccess(`Loaded ${mappedData.length} sales records from Excel`);
+      const res = await api.get('/invoices');
+      setInvoices(res.data || []);
     } catch (err) {
-      setError('Error reading Excel file: ' + (err.message || 'Invalid file format'));
+      if (err.response?.status === 401) return;
+      console.error('Error loading invoices:', err);
     } finally {
       setLoading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  const addRow = () => {
-    setSalesData([...salesData, {
-      customerName: '',
-      invoiceNumber: '',
-      date: today,
-      items: [{ description: '', qty: '', price: '' }],
-      expense: '',
-      billNumber: '',
-      box: '',
-      total: 0,
-      paid: 0
-    }]);
+  useEffect(() => {
+    loadInvoices();
+  }, []);
+
+  const handlePrintPreview = () => {
+    const printData = invoices.map(inv => ({
+      'Customer': inv.customerId?.name || 'Unknown',
+      'Invoice ID': inv._id,
+      'Issued Date': new Date(inv.issuedAt).toLocaleDateString(),
+      'Due Date': inv.dueAt ? new Date(inv.dueAt).toLocaleDateString() : '',
+      'Subtotal': inv.totals?.subtotal || 0,
+      'Tax': inv.totals?.tax || 0,
+      'Total': inv.totals?.total || 0,
+      'Paid': inv.totals?.paid || 0,
+      'Balance': inv.totals?.balance || 0
+    }));
+    printPreview(printData, 'Sales Invoices');
   };
 
-  const removeRow = (index) => {
-    setSalesData(salesData.filter((_, i) => i !== index));
-  };
-
-  const updateRow = (index, field, value) => {
-    const newData = [...salesData];
-    if (field.includes('.')) {
-      const [parent, child] = field.split('.');
-      if (parent === 'items' && child) {
-        const itemIndex = 0; // For simplicity, we'll work with first item
-        if (!newData[index].items[itemIndex]) {
-          newData[index].items[itemIndex] = { description: '', qty: '', price: '' };
-        }
-        newData[index].items[itemIndex] = { 
-          ...newData[index].items[itemIndex], 
-          [child]: child === 'qty' || child === 'price' ? Number(value) || 0 : value 
-        };
-      }
-    } else {
-      if (field === 'expense' || field === 'paid') {
-        newData[index][field] = Number(value) || 0;
-      } else {
-        newData[index][field] = value;
-      }
-    }
-    setSalesData(newData);
-  };
-
-  const calculateRowTotal = (row) => {
-    const subtotal = row.items.reduce((sum, item) => sum + (item.qty * item.price), 0);
-    return subtotal - row.expense;
-  };
-
-  const submitSales = async () => {
-    if (salesData.length === 0) {
-      setError('Please add sales data first');
+  const handleExport = async (format) => {
+    if (format === 'xlsx') {
+      const excelData = invoices.map(inv => ({
+        'Customer': inv.customerId?.name || 'Unknown',
+        'Invoice ID': inv._id,
+        'Issued Date': new Date(inv.issuedAt).toLocaleDateString(),
+        'Due Date': inv.dueAt ? new Date(inv.dueAt).toLocaleDateString() : '',
+        'Subtotal': inv.totals?.subtotal || 0,
+        'Tax': inv.totals?.tax || 0,
+        'Total': inv.totals?.total || 0,
+        'Paid': inv.totals?.paid || 0,
+        'Balance': inv.totals?.balance || 0
+      }));
+      exportToExcel(excelData, 'invoices', Object.keys(excelData[0] || {}));
       return;
     }
-
     try {
-      setSubmitting(true);
-      setError('');
-      setSuccess('');
-
-      for (const sale of salesData) {
-        // Find customer by name
-        const customer = customers.find(c => 
-          c.name.toLowerCase() === sale.customerName.toLowerCase()
-        );
-
-        if (!customer) {
-          setError(`Customer "${sale.customerName}" not found. Please create customer first.`);
-          setSubmitting(false);
-          return;
-        }
-
-        // Prepare items
-        const invoiceItems = sale.items.map(item => ({
-          description: item.description || '',
-          qty: Number(item.qty) || 1,
-          price: Number(item.price) || 0
-        }));
-
-        // Calculate totals
-        const subtotal = invoiceItems.reduce((sum, item) => sum + (item.qty * item.price), 0);
-        const expense = Number(sale.expense) || 0;
-        const total = subtotal - expense;
-        const paid = Number(sale.paid) || 0;
-        const balance = Math.max(total - paid, 0);
-
-        await api.post('/invoices', {
-          customerId: customer._id,
-          items: invoiceItems,
-          status: paid >= total ? 'paid' : (paid > 0 ? 'partial' : 'sent'),
-          issuedAt: sale.date || today,
-          billNumber: sale.billNumber || '',
-          box: sale.box || '',
-          expense: expense,
-          paid: paid
-        });
-      }
-
-      setSuccess(`Successfully created ${salesData.length} invoice(s) for today's sales!`);
-      setSalesData([]);
+      const response = await api.get(`/exports/invoices?format=${format}`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `invoices.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
     } catch (err) {
-      setError('Error submitting sales: ' + (err.response?.data?.message || err.message));
-    } finally {
-      setSubmitting(false);
+      alert('Export failed: ' + (err.response?.data?.message || err.message));
     }
   };
 
-  const exportTemplate = () => {
-    const template = [{
-      'Customer Name': 'Customer Name',
-      'Invoice Number': 'INV-001',
-      'Date': today,
-      'Item Description': 'Item Description',
-      'Quantity': 1,
-      'Price': 100,
-      'Expense': 0,
-      'B.NO': '',
-      'BOX': '',
-      'Paid': 0
-    }];
-    exportToExcel(template, 'todays_sales_template', Object.keys(template[0]));
-  };
+  // Separate today's sales and old sales
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const todaysInvoices = invoices.filter(inv => {
+    const invDate = new Date(inv.issuedAt);
+    invDate.setHours(0, 0, 0, 0);
+    return invDate.getTime() === today.getTime();
+  });
+
+  const oldInvoices = invoices.filter(inv => {
+    const invDate = new Date(inv.issuedAt);
+    invDate.setHours(0, 0, 0, 0);
+    return invDate.getTime() < today.getTime();
+  });
+
+  // Filter invoices
+  const filteredTodaysInvoices = todaysInvoices.filter(inv => {
+    const matchesSearch = !searchTerm || 
+      (inv.customerId?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      inv._id.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesSearch;
+  });
+
+  const filteredOldInvoices = oldInvoices.filter(inv => {
+    const matchesSearch = !searchTerm || 
+      (inv.customerId?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      inv._id.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesSearch;
+  });
 
   const currency = (amount = 0) => {
     return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
   };
 
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ 
+            width: '50px', 
+            height: '50px', 
+            border: '4px solid rgba(34, 211, 238, 0.2)', 
+            borderTop: '4px solid #22d3ee', 
+            borderRadius: '50%', 
+            animation: 'spin 1s linear infinite',
+            margin: '0 auto 1rem'
+          }}></div>
+          <p style={{ color: '#94a3b8', margin: 0 }}>Loading invoices...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', padding: '1.5rem' }}>
-      {/* Header */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      {/* Header Section */}
       <div>
         <div style={{ 
           display: 'flex', 
           justifyContent: 'space-between', 
-          alignItems: 'center',
+          alignItems: 'flex-end',
           marginBottom: '2rem',
           flexWrap: 'wrap',
           gap: '1rem'
         }}>
-          <div>
+          <div style={{ flex: 1, minWidth: '200px' }}>
             <h1 style={{ 
               margin: 0, 
               fontSize: '2.5rem', 
@@ -215,100 +157,96 @@ export default function AccountantDashboardPage() {
               backgroundClip: 'text',
               marginBottom: '0.5rem'
             }}>
-              Today's Sales Entry
+              Dashboard
             </h1>
             <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem' }}>
-              Enter today's sales data via Excel import or manual entry
+              View and manage all sales invoices
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <button 
               className="btn secondary" 
-              onClick={() => setShowCustomers(!showCustomers)}
-              style={{
-                background: showCustomers ? 'rgba(34, 211, 238, 0.2)' : 'transparent',
-                border: `1px solid ${showCustomers ? '#22d3ee' : 'rgba(226, 232, 240, 0.2)'}`
-              }}
+              onClick={handlePrintPreview}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
             >
-              👥 {showCustomers ? 'Hide' : 'Show'} Customers ({customers.length})
+              🖨️ Print Preview
             </button>
-            <button className="btn secondary" onClick={exportTemplate}>
-              📥 Download Template
-            </button>
-            <label className="btn secondary" style={{ cursor: 'pointer', margin: 0 }}>
-              {loading ? 'Loading...' : '📤 Import Excel'}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls"
-                onChange={handleExcelImport}
-                disabled={loading}
-                style={{ display: 'none' }}
-              />
-            </label>
             <button 
-              className="btn" 
-              onClick={addRow}
-              style={{
-                background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
-                border: 'none'
-              }}
+              className="btn secondary" 
+              onClick={() => handleExport('xlsx')}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
             >
-              + Add Row
+              📊 Save as Excel
             </button>
+            <button className="btn secondary" onClick={() => handleExport('csv')}>
+              CSV
+            </button>
+            <button className="btn secondary" onClick={() => handleExport('pdf')}>
+              PDF
+            </button>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div style={{ 
+          display: 'flex', 
+          gap: '1rem', 
+          marginBottom: '1.5rem',
+          flexWrap: 'wrap',
+          alignItems: 'center'
+        }}>
+          <div style={{ position: 'relative', flex: '1', minWidth: '250px' }}>
+            <input
+              type="text"
+              placeholder="🔍 Search by customer or invoice ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '0.75rem 1rem 0.75rem 2.5rem',
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(226, 232, 240, 0.12)',
+                borderRadius: '10px',
+                color: '#e2e8f0',
+                fontSize: '0.95rem',
+                transition: 'all 0.2s ease'
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#22d3ee';
+                e.target.style.background = 'rgba(255, 255, 255, 0.08)';
+                e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
+                e.target.style.background = 'rgba(255, 255, 255, 0.06)';
+                e.target.style.boxShadow = 'none';
+              }}
+            />
           </div>
         </div>
       </div>
 
-      {/* Messages */}
-      {error && (
-        <div style={{ 
-          padding: '1rem 1.5rem',
-          background: 'rgba(239, 68, 68, 0.15)',
-          border: '1px solid rgba(239, 68, 68, 0.3)',
-          borderRadius: '12px',
-          color: '#fca5a5'
-        }}>
-          {error}
-        </div>
-      )}
-      {success && (
-        <div style={{ 
-          padding: '1rem 1.5rem',
-          background: 'rgba(34, 197, 94, 0.15)',
-          border: '1px solid rgba(34, 197, 94, 0.3)',
-          borderRadius: '12px',
-          color: '#86efac'
-        }}>
-          {success}
-        </div>
-      )}
-
-      {/* Customer Details Section */}
-      {showCustomers && (
-        <div className="card" style={{ 
-          padding: 0,
+      {/* Today's Sales Table */}
+      {filteredTodaysInvoices.length > 0 && (
+        <div className="card" style={{
           background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-          border: '1px solid rgba(226, 232, 240, 0.1)',
+          border: '1px solid rgba(34, 211, 238, 0.2)',
           borderRadius: '16px',
+          padding: '0',
           boxShadow: '0 25px 50px rgba(0, 0, 0, 0.3)',
-          overflow: 'hidden'
+          overflow: 'hidden',
+          marginBottom: '2rem'
         }}>
           <div style={{ 
             padding: '1.5rem', 
-            borderBottom: '2px solid rgba(226, 232, 240, 0.12)',
-            background: 'rgba(255, 255, 255, 0.02)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem'
+            borderBottom: '2px solid rgba(34, 211, 238, 0.2)',
+            background: 'rgba(34, 211, 238, 0.05)'
           }}>
             <h2 style={{ 
               margin: 0, 
-              fontSize: '1.5rem',
-              fontWeight: '700',
-              color: '#f8fafc',
+              fontSize: '1.5rem', 
+              fontWeight: '700', 
+              color: '#22d3ee',
               display: 'flex',
               alignItems: 'center',
               gap: '0.5rem'
@@ -320,139 +258,236 @@ export default function AccountantDashboardPage() {
                 borderRadius: '2px',
                 display: 'inline-block'
               }}></span>
-              Customer Details ({customers.length} customers)
+              Today's Sales ({filteredTodaysInvoices.length})
             </h2>
-            <input
-              type="text"
-              placeholder="Search customers..."
-              value={searchCustomer}
-              onChange={(e) => setSearchCustomer(e.target.value)}
-              style={{
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(226, 232, 240, 0.12)',
-                color: '#e2e8f0',
-                fontSize: '0.9rem',
-                minWidth: '250px'
-              }}
-            />
           </div>
-          <div style={{ overflowX: 'auto', maxHeight: '500px', overflowY: 'auto' }}>
-            <table style={{ 
-              width: '100%', 
-              borderCollapse: 'collapse',
-              background: 'transparent',
-              color: '#e2e8f0'
-            }}>
-              <thead style={{ position: 'sticky', top: 0, background: 'rgba(15, 23, 42, 0.95)', zIndex: 10 }}>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table" style={{ margin: 0 }}>
+              <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'left', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Name</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'left', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Email</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'left', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Phone</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Previous Balance</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Today's Purchase</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Total</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Received</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase' }}>Balance</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', left: 0, zIndex: 5, background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.7) 100%)', minWidth: '150px' }}>Customer</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '200px' }}>Products</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>B.NO</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>Status</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>SMS</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>WhatsApp</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Due Date</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Prev. Balance</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Subtotal</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Expense</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Total</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Paid</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Balance</th>
                 </tr>
               </thead>
               <tbody>
-                {customers
-                  .filter(customer => 
-                    !searchCustomer || 
-                    customer.name?.toLowerCase().includes(searchCustomer.toLowerCase()) ||
-                    customer.contacts?.email?.toLowerCase().includes(searchCustomer.toLowerCase()) ||
-                    customer.contacts?.phone?.includes(searchCustomer)
-                  )
-                  .map((customer, index) => (
-                    <tr 
-                      key={customer._id}
-                      style={{ 
-                        background: index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)',
-                        transition: 'all 0.2s ease',
-                        cursor: 'pointer'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)';
-                      }}
-                      onClick={() => {
-                        // Auto-fill customer name in sales data if there's an empty row
-                        const emptyRowIndex = salesData.findIndex(row => !row.customerName);
-                        if (emptyRowIndex >= 0) {
-                          updateRow(emptyRowIndex, 'customerName', customer.name);
-                        } else {
-                          // Add new row with customer name
-                          addRow();
-                          setTimeout(() => {
-                            const newIndex = salesData.length;
-                            updateRow(newIndex, 'customerName', customer.name);
-                          }, 100);
-                        }
-                        setShowCustomers(false);
-                      }}
-                    >
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)' }}>
-                        <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                          {customer.name}
-                        </strong>
-                      </td>
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', color: '#94a3b8', fontSize: '0.9rem' }}>
-                        {customer.contacts?.email || '-'}
-                      </td>
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', color: '#94a3b8', fontSize: '0.9rem' }}>
-                        {customer.contacts?.phone || '-'}
-                      </td>
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontFamily: 'monospace', color: '#fde047', fontSize: '0.9rem', fontWeight: '600' }}>
-                        {currency(customer.previousBalance || 0)}
-                      </td>
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontFamily: 'monospace', color: '#22d3ee', fontSize: '0.9rem', fontWeight: '600' }}>
-                        {currency(customer.todaysPurchase || 0)}
-                      </td>
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontFamily: 'monospace', color: '#e2e8f0', fontSize: '0.9rem', fontWeight: '600' }}>
-                        {currency(customer.total || 0)}
-                      </td>
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontFamily: 'monospace', color: '#86efac', fontSize: '0.9rem', fontWeight: '600' }}>
-                        {currency(customer.receivedAmount || 0)}
-                      </td>
-                      <td style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontFamily: 'monospace', color: customer.balance > 0 ? '#fca5a5' : '#86efac', fontSize: '0.9rem', fontWeight: '600' }}>
-                        {currency(customer.balance || 0)}
-                      </td>
-                    </tr>
-                  ))}
+                {filteredTodaysInvoices.map((inv, index) => (
+                  <tr 
+                    key={inv._id}
+                    style={{
+                      borderBottom: index < filteredTodaysInvoices.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
+                      transition: 'all 0.2s ease',
+                      cursor: 'pointer',
+                      background: 'transparent'
+                    }}
+                    onClick={(e) => {
+                      // Don't navigate if clicking on status dropdown or its parent
+                      if (e.target.closest('select') || e.target.closest('span[style*="cursor: pointer"]')) {
+                        return;
+                      }
+                      navigate(`/accountant/invoices/${inv._id}`);
+                    }}
+                  >
+                    <td style={{ padding: '0.75rem 1rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                      <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
+                        {inv.customerId?.name || 'Unknown Customer'}
+                      </strong>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', color: '#cbd5e1', fontSize: '0.875rem', maxWidth: '300px', verticalAlign: 'top' }}>
+                      {inv.items && inv.items.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                          {inv.items.slice(0, 3).map((item, idx) => (
+                            <span key={idx} style={{ 
+                              display: 'block',
+                              padding: '0.25rem 0.5rem',
+                              background: 'rgba(34, 211, 238, 0.1)',
+                              borderRadius: '4px',
+                              fontSize: '0.8rem',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}>
+                              {item.description || (typeof item.productId === 'object' ? item.productId?.name : '') || 'N/A'} ({item.qty || 0} × {currency(item.price || 0)})
+                            </span>
+                          ))}
+                          {inv.items.length > 3 && (
+                            <span style={{ 
+                              color: '#94a3b8', 
+                              fontSize: '0.75rem',
+                              fontStyle: 'italic'
+                            }}>
+                              +{inv.items.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No items</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                      {inv.billNumber || '-'}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.35rem 0.75rem',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        background: inv.status === 'draft' ? 'rgba(250, 204, 21, 0.2)' :
+                                    inv.status === 'paid' ? 'rgba(34, 197, 94, 0.2)' :
+                                    inv.status === 'partial' ? 'rgba(251, 191, 36, 0.2)' :
+                                    inv.status === 'overdue' ? 'rgba(239, 68, 68, 0.2)' :
+                                    'rgba(148, 163, 184, 0.2)',
+                        color: inv.status === 'draft' ? '#fde047' :
+                               inv.status === 'paid' ? '#86efac' :
+                               inv.status === 'partial' ? '#fbbf24' :
+                               inv.status === 'overdue' ? '#fca5a5' :
+                               '#94a3b8',
+                        border: `1px solid ${inv.status === 'draft' ? 'rgba(250, 204, 21, 0.3)' :
+                                inv.status === 'paid' ? 'rgba(34, 197, 94, 0.3)' :
+                                inv.status === 'partial' ? 'rgba(251, 191, 36, 0.3)' :
+                                inv.status === 'overdue' ? 'rgba(239, 68, 68, 0.3)' :
+                                'rgba(148, 163, 184, 0.3)'}`,
+                        title: inv.isFinalized ? 'Finalized - Cannot be edited' : (inv.status === 'draft' ? 'Draft - Can be edited' : '')
+                      }}>
+                        {inv.status || 'draft'}{inv.isFinalized ? ' ✓' : ''}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '6px',
+                        background: inv.createdBy?.role === 'sub_admin' ? 'rgba(251, 191, 36, 0.15)' : 'rgba(34, 211, 238, 0.15)',
+                        color: inv.createdBy?.role === 'sub_admin' ? '#fde047' : '#22d3ee',
+                        fontWeight: '500',
+                        fontSize: '0.8rem'
+                      }}>
+                        {inv.createdBy?.username || 'Admin'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.35rem 0.75rem',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        background: (inv.smsStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.2)' : 
+                                    (inv.smsStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.2)' : 
+                                    'rgba(148, 163, 184, 0.2)',
+                        color: (inv.smsStatus || 'not_sent') === 'sent' ? '#86efac' : 
+                               (inv.smsStatus || 'not_sent') === 'error' ? '#fca5a5' : '#94a3b8',
+                        border: `1px solid ${(inv.smsStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.3)' : 
+                                (inv.smsStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.3)' : 
+                                'rgba(148, 163, 184, 0.3)'}`,
+                        title: inv.smsError || ((inv.smsStatus || 'not_sent') === 'sent' ? 'SMS sent successfully' : (inv.smsStatus || 'not_sent') === 'not_sent' ? 'SMS not sent' : 'Error sending SMS')
+                      }}>
+                        {(inv.smsStatus || 'not_sent') === 'sent' ? 'Sent' : (inv.smsStatus || 'not_sent') === 'error' ? 'Error' : 'Not Sent'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.35rem 0.75rem',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        background: (inv.whatsappStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.2)' : 
+                                    (inv.whatsappStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.2)' : 
+                                    'rgba(148, 163, 184, 0.2)',
+                        color: (inv.whatsappStatus || 'not_sent') === 'sent' ? '#86efac' : 
+                               (inv.whatsappStatus || 'not_sent') === 'error' ? '#fca5a5' : '#94a3b8',
+                        border: `1px solid ${(inv.whatsappStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.3)' : 
+                                (inv.whatsappStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.3)' : 
+                                'rgba(148, 163, 184, 0.3)'}`,
+                        title: inv.whatsappError || ((inv.whatsappStatus || 'not_sent') === 'sent' ? 'WhatsApp sent successfully' : (inv.whatsappStatus || 'not_sent') === 'not_sent' ? 'WhatsApp not sent' : 'Error sending WhatsApp')
+                      }}>
+                        {(inv.whatsappStatus || 'not_sent') === 'sent' ? 'Sent' : (inv.whatsappStatus || 'not_sent') === 'error' ? 'Error' : 'Not Sent'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', color: '#cbd5e1', fontSize: '0.9rem' }}>
+                      {new Date(inv.issuedAt).toLocaleDateString('en-IN', { 
+                        year: 'numeric', 
+                        month: 'short', 
+                        day: 'numeric' 
+                      })}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', color: '#cbd5e1', fontSize: '0.9rem' }}>
+                      {inv.dueAt ? new Date(inv.dueAt).toLocaleDateString('en-IN', { 
+                        year: 'numeric', 
+                        month: 'short', 
+                        day: 'numeric' 
+                      }) : '-'}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#fde047', fontSize: '0.9rem', fontWeight: '600' }}>
+                      {currency(inv.customerId?.previousBalance || 0)}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#cbd5e1', fontSize: '0.9rem' }}>
+                      {currency(inv.totals?.subtotal || 0)}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#fca5a5', fontSize: '0.9rem' }}>
+                      {currency(inv.totals?.expense || inv.expense || 0)}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
+                        {currency(inv.totals?.total || 0)}
+                      </strong>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      <span style={{ 
+                        color: '#86efac',
+                        fontSize: '0.95rem',
+                        fontWeight: '600'
+                      }}>
+                        {currency(inv.totals?.paid || 0)}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      <span style={{ 
+                        color: inv.totals?.balance > 0 ? '#fde047' : '#86efac',
+                        fontSize: '0.95rem',
+                        fontWeight: '600'
+                      }}>
+                        {currency(inv.totals?.balance || 0)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-            {customers.filter(customer => 
-              !searchCustomer || 
-              customer.name?.toLowerCase().includes(searchCustomer.toLowerCase()) ||
-              customer.contacts?.email?.toLowerCase().includes(searchCustomer.toLowerCase()) ||
-              customer.contacts?.phone?.includes(searchCustomer)
-            ).length === 0 && (
-              <div style={{ 
-                padding: '3rem', 
-                textAlign: 'center', 
-                color: '#94a3b8'
-              }}>
-                <p style={{ margin: 0, fontSize: '1rem' }}>
-                  {searchCustomer ? 'No customers found matching your search.' : 'No customers available.'}
-                </p>
-              </div>
-            )}
           </div>
         </div>
       )}
 
-      {/* Sales Data Table */}
-      <div className="card" style={{ 
-        padding: 0,
+      {/* Old Sales Table */}
+      <div className="card" style={{
         background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
         border: '1px solid rgba(226, 232, 240, 0.1)',
         borderRadius: '16px',
+        padding: '0',
         boxShadow: '0 25px 50px rgba(0, 0, 0, 0.3)',
-        overflow: 'hidden'
+        overflow: 'hidden',
+        marginTop: '2rem'
       }}>
         <div style={{ 
           padding: '1.5rem', 
@@ -461,9 +496,9 @@ export default function AccountantDashboardPage() {
         }}>
           <h2 style={{ 
             margin: 0, 
-            fontSize: '1.5rem',
-            fontWeight: '700',
-            color: '#f8fafc',
+            fontSize: '1.5rem', 
+            fontWeight: '700', 
+            color: '#e2e8f0',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem'
@@ -475,213 +510,228 @@ export default function AccountantDashboardPage() {
               borderRadius: '2px',
               display: 'inline-block'
             }}></span>
-            Sales Data ({salesData.length} rows)
+            Old Sales ({filteredOldInvoices.length})
           </h2>
         </div>
-
-        {salesData.length === 0 ? (
-          <div style={{ 
-            padding: '4rem', 
-            textAlign: 'center', 
-            color: '#94a3b8'
-          }}>
-            <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>📊</div>
-            <p style={{ margin: 0, fontSize: '1.1rem' }}>
-              No sales data. Import from Excel or add rows manually.
+        {filteredOldInvoices.length === 0 ? (
+          <div style={{ padding: '4rem 2rem', textAlign: 'center' }}>
+            <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>📄</div>
+            <p style={{ color: '#94a3b8', fontSize: '1.1rem', margin: 0 }}>
+              {searchTerm 
+                ? 'No old invoices match your search' 
+                : 'No old invoices found.'}
             </p>
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ 
-              width: '100%', 
-              borderCollapse: 'collapse',
-              background: 'transparent',
-              color: '#e2e8f0'
-            }}>
+            <table className="table" style={{ margin: 0 }}>
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'left', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '150px' }}>Customer</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'left', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '120px' }}>Invoice #</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'left', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '150px' }}>Description</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '100px' }}>Qty</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '100px' }}>Price</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '100px' }}>Expense</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '100px' }}>Total</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '100px' }}>Paid</th>
-                  <th style={{ padding: '1rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'center', fontWeight: '600', color: '#cbd5e1', fontSize: '0.875rem', textTransform: 'uppercase', minWidth: '80px' }}>Action</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', left: 0, zIndex: 5, background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.7) 100%)', minWidth: '150px' }}>Customer</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '200px' }}>Products</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>B.NO</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>Status</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>SMS</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>WhatsApp</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Due Date</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Prev. Balance</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Subtotal</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Expense</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Total</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Paid</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Balance</th>
                 </tr>
               </thead>
               <tbody>
-                {salesData.map((row, index) => (
+                {filteredOldInvoices.map((inv, index) => (
                   <tr 
-                    key={index}
-                    style={{ 
-                      background: index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)',
-                      transition: 'all 0.2s ease'
+                    key={inv._id}
+                    style={{
+                      borderBottom: index < filteredOldInvoices.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
+                      transition: 'all 0.2s ease',
+                      cursor: 'pointer',
+                      background: 'transparent'
                     }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)';
+                    onClick={(e) => {
+                      // Don't navigate if clicking on status dropdown or its parent
+                      if (e.target.closest('select') || e.target.closest('span[style*="cursor: pointer"]')) {
+                        return;
+                      }
+                      navigate(`/accountant/invoices/${inv._id}`);
                     }}
                   >
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)', position: 'relative' }}>
-                      <input
-                        type="text"
-                        value={row.customerName}
-                        onChange={(e) => updateRow(index, 'customerName', e.target.value)}
-                        placeholder="Customer Name"
-                        list={`customer-list-${index}`}
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem'
-                        }}
-                      />
-                      <datalist id={`customer-list-${index}`}>
-                        {customers.map(customer => (
-                          <option key={customer._id} value={customer.name}>
-                            {customer.contacts?.phone ? `${customer.name} (${customer.contacts.phone})` : customer.name}
-                          </option>
-                        ))}
-                      </datalist>
+                    <td style={{ padding: '0.75rem 1rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                      <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
+                        {inv.customerId?.name || 'Unknown Customer'}
+                      </strong>
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)' }}>
-                      <input
-                        type="text"
-                        value={row.invoiceNumber}
-                        onChange={(e) => updateRow(index, 'invoiceNumber', e.target.value)}
-                        placeholder="Invoice #"
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem'
-                        }}
-                      />
+                    <td style={{ padding: '0.75rem 1rem', color: '#cbd5e1', fontSize: '0.875rem', maxWidth: '300px', verticalAlign: 'top' }}>
+                      {inv.items && inv.items.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                          {inv.items.slice(0, 3).map((item, idx) => (
+                            <span key={idx} style={{ 
+                              display: 'block',
+                              padding: '0.25rem 0.5rem',
+                              background: 'rgba(34, 211, 238, 0.1)',
+                              borderRadius: '4px',
+                              fontSize: '0.8rem',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}>
+                              {item.description || (typeof item.productId === 'object' ? item.productId?.name : '') || 'N/A'} ({item.qty || 0} × {currency(item.price || 0)})
+                            </span>
+                          ))}
+                          {inv.items.length > 3 && (
+                            <span style={{ 
+                              color: '#94a3b8', 
+                              fontSize: '0.75rem',
+                              fontStyle: 'italic'
+                            }}>
+                              +{inv.items.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No items</span>
+                      )}
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)' }}>
-                      <input
-                        type="text"
-                        value={row.items[0]?.description || ''}
-                        onChange={(e) => updateRow(index, 'items.description', e.target.value)}
-                        placeholder="Item Description"
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem'
-                        }}
-                      />
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                      {inv.billNumber || '-'}
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)' }}>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={row.items[0]?.qty || 1}
-                        onChange={(e) => updateRow(index, 'items.qty', e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem',
-                          textAlign: 'right'
-                        }}
-                      />
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.35rem 0.75rem',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        background: inv.status === 'draft' ? 'rgba(250, 204, 21, 0.2)' :
+                                    inv.status === 'paid' ? 'rgba(34, 197, 94, 0.2)' :
+                                    inv.status === 'partial' ? 'rgba(251, 191, 36, 0.2)' :
+                                    inv.status === 'overdue' ? 'rgba(239, 68, 68, 0.2)' :
+                                    'rgba(148, 163, 184, 0.2)',
+                        color: inv.status === 'draft' ? '#fde047' :
+                               inv.status === 'paid' ? '#86efac' :
+                               inv.status === 'partial' ? '#fbbf24' :
+                               inv.status === 'overdue' ? '#fca5a5' :
+                               '#94a3b8',
+                        border: `1px solid ${inv.status === 'draft' ? 'rgba(250, 204, 21, 0.3)' :
+                                inv.status === 'paid' ? 'rgba(34, 197, 94, 0.3)' :
+                                inv.status === 'partial' ? 'rgba(251, 191, 36, 0.3)' :
+                                inv.status === 'overdue' ? 'rgba(239, 68, 68, 0.3)' :
+                                'rgba(148, 163, 184, 0.3)'}`,
+                        title: inv.isFinalized ? 'Finalized - Cannot be edited' : (inv.status === 'draft' ? 'Draft - Can be edited' : '')
+                      }}>
+                        {inv.status || 'draft'}{inv.isFinalized ? ' ✓' : ''}
+                      </span>
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)' }}>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={row.items[0]?.price || ''}
-                        onChange={(e) => updateRow(index, 'items.price', e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem',
-                          textAlign: 'right'
-                        }}
-                      />
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '6px',
+                        background: inv.createdBy?.role === 'sub_admin' ? 'rgba(251, 191, 36, 0.15)' : 'rgba(34, 211, 238, 0.15)',
+                        color: inv.createdBy?.role === 'sub_admin' ? '#fde047' : '#22d3ee',
+                        fontWeight: '500',
+                        fontSize: '0.8rem'
+                      }}>
+                        {inv.createdBy?.username || 'Admin'}
+                      </span>
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)' }}>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={row.expense || ''}
-                        onChange={(e) => updateRow(index, 'expense', e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem',
-                          textAlign: 'right'
-                        }}
-                      />
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.35rem 0.75rem',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        background: (inv.smsStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.2)' : 
+                                    (inv.smsStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.2)' : 
+                                    'rgba(148, 163, 184, 0.2)',
+                        color: (inv.smsStatus || 'not_sent') === 'sent' ? '#86efac' : 
+                               (inv.smsStatus || 'not_sent') === 'error' ? '#fca5a5' : '#94a3b8',
+                        border: `1px solid ${(inv.smsStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.3)' : 
+                                (inv.smsStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.3)' : 
+                                'rgba(148, 163, 184, 0.3)'}`,
+                        title: inv.smsError || ((inv.smsStatus || 'not_sent') === 'sent' ? 'SMS sent successfully' : (inv.smsStatus || 'not_sent') === 'not_sent' ? 'SMS not sent' : 'Error sending SMS')
+                      }}>
+                        {(inv.smsStatus || 'not_sent') === 'sent' ? 'Sent' : (inv.smsStatus || 'not_sent') === 'error' ? 'Error' : 'Not Sent'}
+                      </span>
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#e2e8f0' }}>
-                      {currency(calculateRowTotal(row))}
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <span style={{ 
+                        display: 'inline-block',
+                        padding: '0.35rem 0.75rem',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        background: (inv.whatsappStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.2)' : 
+                                    (inv.whatsappStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.2)' : 
+                                    'rgba(148, 163, 184, 0.2)',
+                        color: (inv.whatsappStatus || 'not_sent') === 'sent' ? '#86efac' : 
+                               (inv.whatsappStatus || 'not_sent') === 'error' ? '#fca5a5' : '#94a3b8',
+                        border: `1px solid ${(inv.whatsappStatus || 'not_sent') === 'sent' ? 'rgba(34, 197, 94, 0.3)' : 
+                                (inv.whatsappStatus || 'not_sent') === 'error' ? 'rgba(239, 68, 68, 0.3)' : 
+                                'rgba(148, 163, 184, 0.3)'}`,
+                        title: inv.whatsappError || ((inv.whatsappStatus || 'not_sent') === 'sent' ? 'WhatsApp sent successfully' : (inv.whatsappStatus || 'not_sent') === 'not_sent' ? 'WhatsApp not sent' : 'Error sending WhatsApp')
+                      }}>
+                        {(inv.whatsappStatus || 'not_sent') === 'sent' ? 'Sent' : (inv.whatsappStatus || 'not_sent') === 'error' ? 'Error' : 'Not Sent'}
+                      </span>
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)' }}>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={row.paid || ''}
-                        onChange={(e) => updateRow(index, 'paid', e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem',
-                          textAlign: 'right'
-                        }}
-                      />
+                    <td style={{ padding: '0.75rem 1rem', color: '#cbd5e1', fontSize: '0.9rem' }}>
+                      {new Date(inv.issuedAt).toLocaleDateString('en-IN', { 
+                        year: 'numeric', 
+                        month: 'short', 
+                        day: 'numeric' 
+                      })}
                     </td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.1)', textAlign: 'center' }}>
-                      <button
-                        onClick={() => removeRow(index)}
-                        style={{
-                          padding: '0.5rem 1rem',
-                          background: 'rgba(239, 68, 68, 0.15)',
-                          border: '1px solid rgba(239, 68, 68, 0.3)',
-                          color: '#fca5a5',
-                          borderRadius: '6px',
-                          fontSize: '0.85rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s ease'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.target.style.background = 'rgba(239, 68, 68, 0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.target.style.background = 'rgba(239, 68, 68, 0.15)';
-                        }}
-                      >
-                        Remove
-                      </button>
+                    <td style={{ padding: '0.75rem 1rem', color: '#cbd5e1', fontSize: '0.9rem' }}>
+                      {inv.dueAt ? new Date(inv.dueAt).toLocaleDateString('en-IN', { 
+                        year: 'numeric', 
+                        month: 'short', 
+                        day: 'numeric' 
+                      }) : '-'}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#fde047', fontSize: '0.9rem', fontWeight: '600' }}>
+                      {currency(inv.customerId?.previousBalance || 0)}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#cbd5e1', fontSize: '0.9rem' }}>
+                      {currency(inv.totals?.subtotal || 0)}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#fca5a5', fontSize: '0.9rem' }}>
+                      {currency(inv.totals?.expense || inv.expense || 0)}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
+                        {currency(inv.totals?.total || 0)}
+                      </strong>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      <span style={{ 
+                        color: '#86efac',
+                        fontSize: '0.95rem',
+                        fontWeight: '600'
+                      }}>
+                        {currency(inv.totals?.paid || 0)}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      <span style={{ 
+                        color: inv.totals?.balance > 0 ? '#fde047' : '#86efac',
+                        fontSize: '0.95rem',
+                        fontWeight: '600'
+                      }}>
+                        {currency(inv.totals?.balance || 0)}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -689,42 +739,7 @@ export default function AccountantDashboardPage() {
             </table>
           </div>
         )}
-
-        {/* Submit Button */}
-        {salesData.length > 0 && (
-          <div style={{ 
-            padding: '1.5rem', 
-            borderTop: '2px solid rgba(226, 232, 240, 0.12)',
-            background: 'rgba(255, 255, 255, 0.02)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '1rem'
-          }}>
-            <button
-              onClick={() => setSalesData([])}
-              className="btn secondary"
-              disabled={submitting}
-            >
-              Clear All
-            </button>
-            <button
-              onClick={submitSales}
-              className="btn"
-              disabled={submitting}
-              style={{
-                background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
-                border: 'none',
-                padding: '0.875rem 2rem',
-                fontSize: '1rem',
-                fontWeight: '600'
-              }}
-            >
-              {submitting ? 'Submitting...' : `✨ Submit ${salesData.length} Sales Record(s)`}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
 }
-

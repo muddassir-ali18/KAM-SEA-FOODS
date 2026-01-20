@@ -1,7 +1,45 @@
 import * as XLSX from 'xlsx';
 
-export function exportToExcel(data, filename, headers) {
-  const ws = XLSX.utils.json_to_sheet(data, { header: headers || Object.keys(data[0] || {}) });
+export function exportToExcel(data, filename, headers, includeHeader = false) {
+  let ws;
+  
+  if (includeHeader && data.length > 0) {
+    // Get column headers
+    const columnHeaders = headers || Object.keys(data[0] || {});
+    const numCols = columnHeaders.length;
+    
+    // Build array of arrays: header row, then column headers, then data
+    const aoa = [];
+    
+    // First row: "KAM" header (merged across all columns)
+    const headerRow = ['KAM'];
+    for (let i = 1; i < numCols; i++) {
+      headerRow.push('');
+    }
+    aoa.push(headerRow);
+    
+    // Second row: column headers
+    aoa.push(columnHeaders);
+    
+    // Remaining rows: data
+    data.forEach(row => {
+      const dataRow = columnHeaders.map(header => row[header] ?? '');
+      aoa.push(dataRow);
+    });
+    
+    // Create worksheet from array of arrays
+    ws = XLSX.utils.aoa_to_sheet(aoa);
+    
+    // Merge cells for the header (A1 spans all columns)
+    if (!ws['!merges']) ws['!merges'] = [];
+    ws['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: numCols - 1 } });
+    
+    // Ensure A1 has the value
+    ws['A1'] = { t: 's', v: 'KAM' };
+  } else {
+    ws = XLSX.utils.json_to_sheet(data, { header: headers || Object.keys(data[0] || {}) });
+  }
+  
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
   XLSX.writeFile(wb, `${filename}.xlsx`);
@@ -33,9 +71,17 @@ export function downloadTemplate(type) {
     template = [
       { Name: 'Customer Name', Email: 'email@example.com', Phone: '+1234567890', 'Billing Address': 'Address here' }
     ];
+  } else if (type === 'suppliers') {
+    template = [
+      { Name: 'Supplier Name', Email: 'email@example.com', Phone: '+1234567890', Address: 'Address here', 'Previous Balance': 0 }
+    ];
   } else if (type === 'products') {
     template = [
-      { Name: 'Product Name', Price: 100 }
+      { Name: 'Product Name', 'Supplier Name': 'Supplier Name', Price: 100, Unit: 'kg' }
+    ];
+  } else if (type === 'stocks') {
+    template = [
+      { Supplier: 'Supplier Name', 'Product Name': 'Product Name', Quantity: 100, Unit: 'kg', Location: 'Warehouse A', 'Min Level': 10, 'Max Level': 500 }
     ];
   } else if (type === 'expenses') {
     template = [

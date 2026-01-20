@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
+import { exportToExcel } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 const presets = ['today', '7d', 'mtd', 'qtd', 'ytd', 'all'];
@@ -37,22 +39,84 @@ export default function SalesAnalyticsPage() {
 
   if (!analytics) return null;
 
+  const handlePrintPreview = () => {
+    const printData = [
+      ...(analytics.dailySales || []).map(d => ({
+        'Date': d._id,
+        'Revenue': d.revenue || 0,
+        'Invoice Count': d.count || 0
+      })),
+      ...(analytics.byStatus || []).map(s => ({
+        'Status': s._id,
+        'Revenue': s.revenue || 0,
+        'Count': s.count || 0
+      })),
+      ...(analytics.byCustomer || []).map(c => ({
+        'Customer': c._id,
+        'Revenue': c.revenue || 0
+      })),
+      ...(analytics.topProducts || []).map(p => ({
+        'Product': p._id || 'Unknown',
+        'Quantity Sold': p.qty || 0,
+        'Revenue': p.revenue || 0,
+        'Avg Price': p.revenue / (p.qty || 1)
+      }))
+    ];
+    printPreview(printData, `Sales Analytics - ${range}`);
+  };
+
+  const handleExcelExport = () => {
+    const excelData = [
+      ...(analytics.dailySales || []).map(d => ({
+        'Date': d._id,
+        'Revenue': d.revenue || 0,
+        'Invoice Count': d.count || 0
+      })),
+      ...(analytics.byStatus || []).map(s => ({
+        'Status': s._id,
+        'Revenue': s.revenue || 0,
+        'Count': s.count || 0
+      })),
+      ...(analytics.byCustomer || []).map(c => ({
+        'Customer': c._id,
+        'Revenue': c.revenue || 0
+      })),
+      ...(analytics.topProducts || []).map(p => ({
+        'Product': p._id || 'Unknown',
+        'Quantity Sold': p.qty || 0,
+        'Revenue': p.revenue || 0,
+        'Avg Price': p.revenue / (p.qty || 1)
+      }))
+    ];
+    exportToExcel(excelData, `sales_analytics_${range}`, Object.keys(excelData[0] || {}));
+  };
+
   return (
     <div className="grid" style={{ gap: '1.5rem' }}>
-      <div className="card" style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ color: '#cbd5e1' }}>Time Range:</span>
-        <select value={range} onChange={(e) => setRange(e.target.value)} style={{ minWidth: '150px' }}>
-          {presets.map((p) => (
-            <option key={p} value={p}>
-              {p === '7d' ? 'Last 7 Days' : 
-               p === 'mtd' ? 'Month to Date' :
-               p === 'qtd' ? 'Quarter to Date' :
-               p === 'ytd' ? 'Year to Date' :
-               p === 'all' ? 'All Time' :
-               'Today'}
-            </option>
-          ))}
-        </select>
+      <div className="card" style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', flex: 1, minWidth: '200px' }}>
+          <span style={{ color: '#cbd5e1' }}>Time Range:</span>
+          <select value={range} onChange={(e) => setRange(e.target.value)} style={{ minWidth: '150px' }}>
+            {presets.map((p) => (
+              <option key={p} value={p}>
+                {p === '7d' ? 'Last 7 Days' : 
+                 p === 'mtd' ? 'This Month' :
+                 p === 'qtd' ? 'This Quarter' :
+                 p === 'ytd' ? 'This Year' :
+                 p === 'all' ? 'All Time' :
+                 'Today'}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button className="btn secondary" onClick={handlePrintPreview} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            🖨️ Print Preview
+          </button>
+          <button className="btn secondary" onClick={handleExcelExport} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            📊 Save as Excel
+          </button>
+        </div>
       </div>
 
       {/* Daily Sales Trend */}

@@ -3,6 +3,7 @@ import Joi from 'joi';
 import Customer from '../models/Customer.js';
 import Invoice from '../models/Invoice.js';
 import Payment from '../models/Payment.js';
+import Collection from '../models/Collection.js';
 
 const router = express.Router();
 
@@ -40,10 +41,23 @@ router.get('/', async (_req, res) => {
       const previousInvoices = invoices.filter(
         inv => new Date(inv.issuedAt) < today
       );
-      const previousBalance = previousInvoices.reduce(
+      const calculatedPreviousBalance = previousInvoices.reduce(
         (sum, inv) => sum + (inv.totals?.balance || 0),
         0
       );
+      
+      // Get collections for this customer
+      const collections = await Collection.find({ customerId }).lean();
+      const collectionAmount = collections.reduce(
+        (sum, col) => sum + (col.amount || 0),
+        0
+      );
+      
+      // Use manualPreviousBalance if set (it's updated by collections route)
+      // Otherwise use calculated value
+      const previousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
+        ? customer.manualPreviousBalance
+        : calculatedPreviousBalance;
       
       // Today's Purchase: Sum of invoice totals from today
       const todayInvoices = invoices.filter(
@@ -61,13 +75,17 @@ router.get('/', async (_req, res) => {
       // Total: Previous Balance + Today's Purchase
       const total = previousBalance + todaysPurchase;
       
-      // Received Amount: Sum of all payments for this customer's invoices
+      // Received Amount: Sum of all invoice paid amounts + all collections
       const invoiceIds = invoices.map(inv => inv._id);
-      const payments = await Payment.aggregate([
-        { $match: { invoiceId: { $in: invoiceIds } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
-      ]);
-      const receivedAmount = payments[0]?.total || 0;
+      
+      // Sum of paid amounts from invoices
+      const invoicePaidAmount = invoices.reduce(
+        (sum, inv) => sum + (inv.totals?.paid || 0),
+        0
+      );
+      
+      // Total received amount = invoice paid + collections
+      const receivedAmount = invoicePaidAmount + collectionAmount;
       
       // Balance: Total - Received Amount
       const balance = total - receivedAmount;
@@ -84,9 +102,7 @@ router.get('/', async (_req, res) => {
       // Use manual values if set, otherwise use calculated values
       return {
         ...customer,
-        previousBalance: customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined 
-          ? customer.manualPreviousBalance 
-          : previousBalance,
+        previousBalance: previousBalance,
         todaysPurchase: customer.manualTodaysPurchase !== null && customer.manualTodaysPurchase !== undefined 
           ? customer.manualTodaysPurchase 
           : todaysPurchase,

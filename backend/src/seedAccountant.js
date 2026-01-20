@@ -18,7 +18,7 @@ async function seed() {
     // Update password if provided
     if (process.env.SEED_ACCOUNTANT_PASSWORD) {
       existing.passwordHash = passwordHash;
-      existing.role = 'accountant'; // Ensure role is accountant
+      existing.role = 'sub_admin'; // Ensure role is sub_admin
       if (email) existing.email = email;
       await existing.save();
       console.log('Updated accountant user:', username);
@@ -28,7 +28,7 @@ async function seed() {
     return process.exit(0);
   }
   
-  await User.create({ username, email, passwordHash, role: 'accountant' });
+  await User.create({ username, email, passwordHash, role: 'sub_admin' });
   console.log('Created accountant user:', username);
   console.log('Password:', password);
   process.exit(0);

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState([]);
@@ -154,6 +155,17 @@ export default function ExpensesPage() {
     }
   };
 
+  const handlePrintPreview = () => {
+    const printData = expenses.map(e => ({
+      Category: e.category,
+      Vendor: e.vendor || '',
+      Amount: e.amount,
+      Notes: e.notes || '',
+      Date: new Date(e.occurredAt).toISOString().split('T')[0]
+    }));
+    printPreview(printData, 'Expenses');
+  };
+
   const handleExport = async (format) => {
     if (format === 'xlsx') {
       const data = expenses.map(e => ({
@@ -201,17 +213,24 @@ export default function ExpensesPage() {
     }
   };
 
-  // Calculate summary statistics
-  const summary = expenses.reduce((acc, exp) => {
-    acc.totalAmount += exp.amount || 0;
-    acc.countByCategory[exp.category] = (acc.countByCategory[exp.category] || 0) + 1;
-    acc.amountByCategory[exp.category] = (acc.amountByCategory[exp.category] || 0) + (exp.amount || 0);
-    return acc;
-  }, { totalAmount: 0, countByCategory: {}, amountByCategory: {} });
+  // Calculate today's expenses
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayEnd = new Date(today);
+  todayEnd.setHours(23, 59, 59, 999);
 
-  const topCategories = Object.entries(summary.amountByCategory)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 3);
+  const todaysExpenses = expenses.filter(exp => {
+    if (!exp.occurredAt) return false;
+    const expDate = new Date(exp.occurredAt);
+    expDate.setHours(0, 0, 0, 0);
+    return expDate.getTime() === today.getTime();
+  });
+
+  // Calculate today's expense total
+  const todaysExpenseTotal = todaysExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0);
+
+  // Calculate all time expense total
+  const allTimeExpenseTotal = expenses.reduce((sum, exp) => sum + (exp.amount || 0), 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -220,12 +239,12 @@ export default function ExpensesPage() {
         <div style={{ 
           display: 'flex', 
           justifyContent: 'space-between', 
-          alignItems: 'center',
+          alignItems: 'flex-end',
           marginBottom: '2rem',
           flexWrap: 'wrap',
           gap: '1rem'
         }}>
-          <div>
+          <div style={{ flex: 1, minWidth: '200px' }}>
             <h1 style={{ 
               margin: 0, 
               fontSize: '2.5rem', 
@@ -242,19 +261,16 @@ export default function ExpensesPage() {
               Track and manage your business expenses
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button className="btn secondary" onClick={() => downloadTemplate('expenses')}>
-              📥 Template
-            </button>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <label className="btn secondary" style={{ cursor: 'pointer', margin: 0 }}>
-              {importing ? 'Importing...' : '📤 Import'}
+              {importing ? 'Importing...' : ' Import'}
               <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleImport} disabled={importing} style={{ display: 'none' }} />
             </label>
-            <button className="btn secondary" onClick={() => handleExport('xlsx')}>
-              📊 Excel
+            <button className="btn secondary" onClick={handlePrintPreview} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              Print Preview
             </button>
-            <button className="btn secondary" onClick={() => handleExport('csv')}>
-              CSV
+            <button className="btn secondary" onClick={() => handleExport('xlsx')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+               Save as Excel
             </button>
             <button className="btn secondary" onClick={() => handleExport('pdf')}>
               PDF
@@ -262,50 +278,32 @@ export default function ExpensesPage() {
           </div>
         </div>
 
-        {/* Summary Cards */}
-        <div style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '1rem',
-          marginBottom: '2rem'
-        }}>
-          <div style={{
-            background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(226, 232, 240, 0.1)',
-            borderRadius: '12px',
-            padding: '1.5rem',
-            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+        {/* Today's Expense Summary Cards */}
+        <div style={{ marginBottom: '2rem' }}>
+          <h2 style={{ 
+            margin: '0 0 1rem 0', 
+            fontSize: '1.5rem', 
+            fontWeight: '700', 
+            color: '#e2e8f0',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem'
           }}>
-            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Expenses</p>
-            <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#fca5a5' }}>
-              {currency(summary.totalAmount)}
-            </p>
-          </div>
-          <div style={{
-            background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(226, 232, 240, 0.1)',
-            borderRadius: '12px',
-            padding: '1.5rem',
-            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+            <span style={{ 
+              width: '4px', 
+              height: '24px', 
+              background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
+              borderRadius: '2px',
+              display: 'inline-block'
+            }}></span>
+            Today's Expense
+          </h2>
+          <div style={{ 
+            display: 'grid', 
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '1rem',
+            marginBottom: '2rem'
           }}>
-            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Count</p>
-            <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-              {expenses.length}
-            </p>
-          </div>
-          <div style={{
-            background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(226, 232, 240, 0.1)',
-            borderRadius: '12px',
-            padding: '1.5rem',
-            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
-          }}>
-            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Categories</p>
-            <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-              {Object.keys(summary.countByCategory).length}
-            </p>
-          </div>
-          {topCategories.length > 0 && (
             <div style={{
               background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
               border: '1px solid rgba(226, 232, 240, 0.1)',
@@ -313,15 +311,77 @@ export default function ExpensesPage() {
               padding: '1.5rem',
               boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
             }}>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Top Category</p>
-              <p style={{ margin: 0, fontSize: '1rem', fontWeight: '600', color: '#e2e8f0' }}>
-                {topCategories[0][0]}
-              </p>
-              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem', color: '#94a3b8' }}>
-                {currency(topCategories[0][1])}
+              <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Expense</p>
+              <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#fca5a5' }}>
+                {currency(todaysExpenseTotal)}
               </p>
             </div>
-          )}
+            <div style={{
+              background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(226, 232, 240, 0.1)',
+              borderRadius: '12px',
+              padding: '1.5rem',
+              boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+            }}>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Count</p>
+              <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
+                {todaysExpenses.length}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* All Time Expense Summary Cards */}
+        <div style={{ marginBottom: '2rem' }}>
+          <h2 style={{ 
+            margin: '0 0 1rem 0', 
+            fontSize: '1.5rem', 
+            fontWeight: '700', 
+            color: '#e2e8f0',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem'
+          }}>
+            <span style={{ 
+              width: '4px', 
+              height: '24px', 
+              background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
+              borderRadius: '2px',
+              display: 'inline-block'
+            }}></span>
+            All Time Expense
+          </h2>
+          <div style={{ 
+            display: 'grid', 
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '1rem',
+            marginBottom: '2rem'
+          }}>
+            <div style={{
+              background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(226, 232, 240, 0.1)',
+              borderRadius: '12px',
+              padding: '1.5rem',
+              boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+            }}>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Expense</p>
+              <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#fca5a5' }}>
+                {currency(allTimeExpenseTotal)}
+              </p>
+            </div>
+            <div style={{
+              background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(226, 232, 240, 0.1)',
+              borderRadius: '12px',
+              padding: '1.5rem',
+              boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+            }}>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Count</p>
+              <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
+                {expenses.length}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -414,7 +474,7 @@ export default function ExpensesPage() {
               <input
                 type="text"
                 value={form.vendor}
-                onChange={(e) => setForm({ ...form, vendor: e.target.value })}
+                onChange={(e) => setForm({ ...form, vendor: e.target.value.toUpperCase() })}
                 style={{ 
                   width: '100%', 
                   padding: '0.875rem 1rem',
@@ -423,7 +483,8 @@ export default function ExpensesPage() {
                   border: '1px solid rgba(226, 232, 240, 0.12)',
                   color: '#e2e8f0',
                   fontSize: '0.95rem',
-                  transition: 'all 0.2s ease'
+                  transition: 'all 0.2s ease',
+                  textTransform: 'uppercase'
                 }}
                 placeholder="Vendor name"
                 onFocus={(e) => {

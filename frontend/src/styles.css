@@ -21,16 +21,25 @@ a {
 }
 
 .layout {
-  display: grid;
-  grid-template-columns: 260px 1fr;
+  display: flex;
   min-height: 100vh;
 }
 
 .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 260px;
+  height: 100vh;
   background: linear-gradient(180deg, #0b1020 0%, #0f172a 100%);
   color: #e2e8f0;
   padding: 2rem 1.5rem;
   border-right: 1px solid rgba(226, 232, 240, 0.08);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 1000;
 }
 
 .sidebar h2 {
@@ -60,8 +69,11 @@ a {
 }
 
 .content {
+  margin-left: 260px;
+  flex: 1;
   padding: 2rem 2.5rem;
   background: #0f172a;
+  min-height: 100vh;
 }
 
 .card {
@@ -120,6 +132,11 @@ a {
   font-weight: 600;
   box-shadow: 0 10px 30px rgba(37, 99, 235, 0.25);
   transition: transform 0.1s ease, box-shadow 0.1s ease;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
 }
 
 .btn:hover {
@@ -132,6 +149,10 @@ a {
   color: #e2e8f0;
   border: 1px solid rgba(226, 232, 240, 0.15);
   box-shadow: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .btn.secondary:hover {
@@ -237,5 +258,6 @@ input[type="number"]::-webkit-outer-spin-button {
 
 input[type="number"] {
   -moz-appearance: textfield;
+  appearance: textfield;
 }
 
