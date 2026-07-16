@@ -29,6 +29,10 @@ import { initializeReminderCron } from './services/reminderCron.js';
 
 const app = express();
 
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 const {
   PORT = 4000,
   MONGO_URI = 'mongodb://localhost:27017/billing',
