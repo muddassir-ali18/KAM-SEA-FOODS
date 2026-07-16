@@ -9,7 +9,7 @@
 # Proxy API calls to your backend (replace URL after Render deploy — Step 2)
 [[redirects]]
   from = "/api/*"
-  to = "https://YOUR-BACKEND.onrender.com/api/:splat"
+  to = "https://kam-sea-foods.onrender.com/api/:splat"
   status = 200
   force = true
 
