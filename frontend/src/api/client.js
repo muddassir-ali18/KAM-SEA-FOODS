@@ -5,6 +5,26 @@ export const api = axios.create({
   withCredentials: true
 });
 
+function getStoredRefreshToken() {
+  return localStorage.getItem('refreshToken');
+}
+
+export function setStoredRefreshToken(token) {
+  if (token) {
+    localStorage.setItem('refreshToken', token);
+  } else {
+    localStorage.removeItem('refreshToken');
+  }
+}
+
+async function refreshAccessToken() {
+  const refreshToken = getStoredRefreshToken();
+  const response = await axios.post('/api/auth/refresh', { refreshToken }, {
+    withCredentials: true
+  });
+  return response.data;
+}
+
 let isRefreshing = false;
 let failedQueue = [];
 
@@ -35,6 +55,9 @@ api.interceptors.response.use(
 
     // If error is 401 and we haven't tried to refresh yet
     if (error.response?.status === 401 && !originalRequest._retry) {
+      if (originalRequest.url?.includes('/auth/refresh') || originalRequest.url?.includes('/auth/login')) {
+        return Promise.reject(error);
+      }
       if (isRefreshing) {
         // If already refreshing, queue this request
         return new Promise((resolve, reject) => {
@@ -53,11 +76,7 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        // Try to refresh the token
-        const response = await axios.post('/api/auth/refresh', {}, {
-          withCredentials: true
-        });
-        const { accessToken } = response.data;
+        const { accessToken } = await refreshAccessToken();
         
         setAuthToken(accessToken);
         localStorage.setItem('accessToken', accessToken);
@@ -82,6 +101,7 @@ api.interceptors.response.use(
         // If refresh fails, clear token and redirect to login
         setAuthToken(null);
         localStorage.removeItem('accessToken');
+        setStoredRefreshToken(null);
         
         // Only redirect if we're not already on the login page
         if (window.location.pathname !== '/login') {

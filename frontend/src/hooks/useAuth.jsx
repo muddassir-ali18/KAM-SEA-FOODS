@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setAuthToken } from '../api/client.js';
+import { api, setAuthToken, setStoredRefreshToken } from '../api/client.js';
 
 const AuthContext = createContext(null);
 
@@ -35,6 +35,7 @@ function useProvideAuth() {
       setToken(res.data.accessToken);
       setAuthToken(res.data.accessToken);
       localStorage.setItem('accessToken', res.data.accessToken);
+      setStoredRefreshToken(res.data.refreshToken);
     } catch (err) {
       console.error('Login error:', err);
       const errorMessage = err.response?.data?.message || err.message || 'Login failed. Please check your username and password.';
@@ -48,16 +49,21 @@ function useProvideAuth() {
 
   const refresh = async () => {
     try {
-      const res = await api.post('/auth/refresh');
+      const refreshToken = localStorage.getItem('refreshToken');
+      const res = await api.post('/auth/refresh', { refreshToken });
       setUser(res.data.user);
       setToken(res.data.accessToken);
       setAuthToken(res.data.accessToken);
       localStorage.setItem('accessToken', res.data.accessToken);
+      if (res.data.refreshToken) {
+        setStoredRefreshToken(res.data.refreshToken);
+      }
     } catch (err) {
       setUser(null);
       setToken('');
       setAuthToken(null);
       localStorage.removeItem('accessToken');
+      setStoredRefreshToken(null);
     }
   };
 
@@ -71,23 +77,27 @@ function useProvideAuth() {
     setToken('');
     setAuthToken(null);
     localStorage.removeItem('accessToken');
+    setStoredRefreshToken(null);
   };
 
   useEffect(() => {
     const initAuth = async () => {
       const storedToken = localStorage.getItem('accessToken');
-      if (storedToken) {
+      const storedRefreshToken = localStorage.getItem('refreshToken');
+      if (storedToken && storedRefreshToken) {
         setAuthToken(storedToken);
-        // Try to refresh to get user info and validate token
         try {
           await refresh();
         } catch (err) {
-          // If refresh fails, token is invalid - clear it
           setUser(null);
           setToken('');
           setAuthToken(null);
           localStorage.removeItem('accessToken');
+          setStoredRefreshToken(null);
         }
+      } else if (storedToken) {
+        localStorage.removeItem('accessToken');
+        setAuthToken(null);
       }
     };
     initAuth();

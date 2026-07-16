@@ -21,6 +21,20 @@ function signRefresh(user) {
   });
 }
 
+function refreshCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: REFRESH_EXPIRES_DAYS * 24 * 60 * 60 * 1000
+  };
+}
+
+function readRefreshToken(req) {
+  return req.cookies.refreshToken || req.body?.refreshToken;
+}
+
 router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -44,13 +58,12 @@ router.post('/login', async (req, res) => {
   await user.save();
 
     res
-      .cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: REFRESH_EXPIRES_DAYS * 24 * 60 * 60 * 1000
-      })
-      .json({ accessToken, user: { id: user._id, username: user.username, email: user.email, role: user.role } });
+      .cookie('refreshToken', refreshToken, refreshCookieOptions())
+      .json({
+        accessToken,
+        refreshToken,
+        user: { id: user._id, username: user.username, email: user.email, role: user.role }
+      });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ message: 'Internal server error' });
@@ -58,7 +71,7 @@ router.post('/login', async (req, res) => {
 });
 
 router.post('/refresh', async (req, res) => {
-  const token = req.cookies.refreshToken;
+  const token = readRefreshToken(req);
   if (!token) return res.status(401).json({ message: 'Missing refresh token' });
   try {
     const payload = jwt.verify(token, REFRESH_TOKEN_SECRET);
@@ -72,7 +85,7 @@ router.post('/refresh', async (req, res) => {
 });
 
 router.post('/logout', (_req, res) => {
-  res.clearCookie('refreshToken').json({ ok: true });
+  res.clearCookie('refreshToken', refreshCookieOptions()).json({ ok: true });
 });
 
 export default router;
