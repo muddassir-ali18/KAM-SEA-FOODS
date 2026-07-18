@@ -366,7 +366,7 @@ export default function StocksPage() {
               <option value="other">other</option>
             </select>
           </div>
-          <div className="form-field" style={{ gridColumn: '1 / -1' }}>
+          <div className="form-field form-field-full">
             <label>Notes</label>
             <textarea 
               value={form.notes} 
@@ -374,7 +374,7 @@ export default function StocksPage() {
               rows="3"
             />
           </div>
-          <div className="form-field" style={{ gridColumn: '1 / -1', display: 'flex', gap: '1rem' }}>
+          <div className="form-actions">
             <button type="submit" className="btn">
               {editingId ? 'Update Stock' : 'Add Stock'}
             </button>

@@ -140,7 +140,7 @@ export default function ProductsPage() {
         </div>
       )}
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '3rem', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ flex: 1, minWidth: '200px' }}>
             <h3 style={{ marginTop: 0, marginBottom: 0 }}>Add Product/Service</h3>
           </div>
@@ -208,8 +208,8 @@ export default function ProductsPage() {
               <option value="other">other</option>
             </select>
           </div>
-          <div className="form-field">
-            <button className="btn" type="submit">Save</button>
+          <div className="form-actions">
+            <button className="btn" type="submit">Save Product</button>
           </div>
         </form>
       </div>
