@@ -77,12 +77,11 @@ a {
 }
 
 .card {
-  background: radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)),
-    rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(226, 232, 240, 0.1);
+  background: #1e293b;
+  border: 1px solid #334155;
   border-radius: 16px;
   padding: 2rem;
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
   color: #e2e8f0;
 }
 
@@ -128,73 +127,73 @@ a {
   color: #cbd5e1;
 }
 
-/* Shared sizing for form controls */
+/* Solid opaque form controls — no transparency or glass effect */
 .form-field input,
 .form-field select,
-.form-field textarea {
+.form-field textarea,
+form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+form select,
+form textarea,
+select {
   width: 100%;
   min-width: 0;
-  height: 48px;
   min-height: 48px;
+  height: 48px;
   font-size: 1rem;
   line-height: 1.25;
   padding: 0.75rem 1rem;
   border-radius: 10px;
   box-sizing: border-box;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border: 2px solid #475569 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 
-/* Solid box — inputs, selects, and textareas match Name field */
-.form-field input,
-.form-field select,
-.form-field textarea {
-  background: rgba(15, 23, 42, 0.65);
-  color: #f1f5f9;
-  border: 2px solid rgba(226, 232, 240, 0.2);
-}
-
-.form-field select {
-  appearance: auto;
-  -webkit-appearance: menulist;
-  cursor: pointer;
-}
-
-.form-field textarea {
+.form-field textarea,
+form textarea {
   height: auto;
   min-height: 96px;
   resize: vertical;
 }
 
+.form-field select,
+form select,
+select {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 2.5rem !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.75rem center !important;
+  background-size: 1rem !important;
+}
+
 .form-field input:focus,
 .form-field select:focus,
-.form-field textarea:focus {
-  outline: none;
-  border-color: #22d3ee;
-  background: rgba(15, 23, 42, 0.8);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
-}
-
-/* Match all page dropdowns to the same solid box (override inline styles) */
-select {
-  background: rgba(15, 23, 42, 0.65) !important;
-  color: #f1f5f9 !important;
-  border: 2px solid rgba(226, 232, 240, 0.2) !important;
-  font-size: 1rem !important;
-  min-height: 48px;
-  height: 48px;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  box-sizing: border-box;
-  cursor: pointer;
-  appearance: auto;
-  -webkit-appearance: menulist;
-}
-
+.form-field textarea:focus,
+form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):focus,
+form select:focus,
+form textarea:focus,
 select:focus {
   outline: none;
   border-color: #22d3ee !important;
-  background: rgba(15, 23, 42, 0.8) !important;
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
+  background-color: #0f172a !important;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2) !important;
+}
+
+.form-field select:focus,
+form select:focus,
+select:focus {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2322d3ee' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.75rem center !important;
+  background-size: 1rem !important;
 }
 
 .form-actions {
@@ -217,7 +216,7 @@ select:focus {
 
 form select option {
   font-size: 1rem;
-  padding: 0.5rem;
+  padding: 0.75rem 1rem;
   background-color: #1e293b;
   color: #f8fafc;
 }
@@ -293,38 +292,6 @@ form select option {
 .btn.secondary:hover {
   background: rgba(226, 232, 240, 0.18);
   transform: translateY(-1px);
-}
-
-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
-form select,
-form textarea {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  transition: all 0.2s ease;
-  font-size: 1rem;
-  line-height: 1.25;
-  box-sizing: border-box;
-  min-height: 48px;
-  background: rgba(15, 23, 42, 0.65);
-  color: #f1f5f9;
-  border: 2px solid rgba(226, 232, 240, 0.2);
-}
-
-form select {
-  height: 48px;
-  appearance: auto;
-  -webkit-appearance: menulist;
-  cursor: pointer;
-}
-
-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):focus,
-form select:focus,
-form textarea:focus {
-  outline: none;
-  border-color: #22d3ee;
-  background: rgba(15, 23, 42, 0.8);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
 }
 
 form label {

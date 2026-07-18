@@ -246,13 +246,13 @@ export default function EditPendingSalesPage() {
   const inputStyle = {
     width: '100%',
     padding: '0.75rem 1rem',
-    border: '2px solid rgba(226, 232, 240, 0.2)',
+    border: '2px solid #475569',
     borderRadius: '10px',
-    background: 'rgba(15, 23, 42, 0.65)',
-    color: '#f1f5f9',
+    background: '#1e293b',
+    color: '#f8fafc',
     fontSize: '1rem',
     minHeight: '48px',
-    transition: 'all 0.2s ease',
+    transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
     boxSizing: 'border-box',
     fontFamily: 'inherit'
   };
@@ -266,11 +266,11 @@ export default function EditPendingSalesPage() {
   };
 
   const cardStyle = {
-    background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-    border: '1px solid rgba(226, 232, 240, 0.1)',
+    background: '#1e293b',
+    border: '1px solid #334155',
     borderRadius: '16px',
     padding: '2rem',
-    boxShadow: '0 25px 50px rgba(0, 0, 0, 0.3)',
+    boxShadow: '0 4px 24px rgba(0, 0, 0, 0.35)',
     marginBottom: '2rem'
   };
 
