@@ -469,26 +469,6 @@ export default function CollectionsPage() {
                   value={form.customerId}
                   onChange={(e) => setForm({ ...form, customerId: e.target.value })}
                   required
-                  style={{ 
-                    width: '100%', 
-                    padding: '0.875rem 1rem',
-                    borderRadius: '10px',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                    border: '1px solid rgba(226, 232, 240, 0.12)',
-                    color: '#e2e8f0',
-                    fontSize: '0.95rem',
-                    transition: 'all 0.2s ease'
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = '#22d3ee';
-                    e.target.style.background = 'rgba(255, 255, 255, 0.08)';
-                    e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
-                  }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
-                    e.target.style.background = 'rgba(255, 255, 255, 0.06)';
-                    e.target.style.boxShadow = 'none';
-                  }}
                 >
                   <option value="">Select Customer</option>
                   {customers.map(c => (
@@ -617,26 +597,6 @@ export default function CollectionsPage() {
                 <select
                   value={form.paymentMethod}
                   onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
-                  style={{ 
-                    width: '100%', 
-                    padding: '0.875rem 1rem',
-                    borderRadius: '10px',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                    border: '1px solid rgba(226, 232, 240, 0.12)',
-                    color: '#e2e8f0',
-                    fontSize: '0.95rem',
-                    transition: 'all 0.2s ease'
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = '#22d3ee';
-                    e.target.style.background = 'rgba(255, 255, 255, 0.08)';
-                    e.target.style.boxShadow = '0 0 0 3px rgba(34, 211, 238, 0.15)';
-                  }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
-                    e.target.style.background = 'rgba(255, 255, 255, 0.06)';
-                    e.target.style.boxShadow = 'none';
-                  }}
                 >
                   <option value="cash" style={{ background: '#1e293b', color: '#e2e8f0' }}>Cash</option>
                   <option value="bank" style={{ background: '#1e293b', color: '#e2e8f0' }}>Bank</option>

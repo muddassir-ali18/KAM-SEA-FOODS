@@ -237,13 +237,14 @@ export default function EditPendingPurchasesPage() {
 
   const inputStyle = {
     width: '100%',
-    padding: '0.875rem 1rem',
-    border: '2px solid #e2e8f0',
+    padding: '0.75rem 1rem',
+    border: '2px solid rgba(226, 232, 240, 0.2)',
     borderRadius: '10px',
-    background: 'rgba(255, 255, 255, 0.06)',
-    color: '#e2e8f0',
-    fontSize: '0.95rem',
-    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+    background: 'rgba(15, 23, 42, 0.65)',
+    color: '#f1f5f9',
+    fontSize: '1rem',
+    minHeight: '48px',
+    transition: 'all 0.2s ease',
     boxSizing: 'border-box',
     fontFamily: 'inherit'
   };
@@ -328,16 +329,10 @@ export default function EditPendingPurchasesPage() {
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: 1, minWidth: '250px' }}>
               <label style={labelStyle}>Supplier *</label>
-              <select 
-                value={supplier} 
+              <select
+                value={supplier}
                 onChange={(e) => setSupplier(e.target.value)}
                 required
-                style={{
-                  ...inputStyle,
-                  cursor: 'pointer',
-                  width: '100%',
-                  minWidth: '200px'
-                }}
               >
                 <option value="">Select supplier...</option>
                 {suppliers.map((s) => (
@@ -394,14 +389,9 @@ export default function EditPendingPurchasesPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginTop: '1rem' }}>
             <div>
               <label style={labelStyle}>Payment Method</label>
-              <select 
-                value={paymentMethod} 
+              <select
+                value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                style={{
-                  ...inputStyle,
-                  cursor: 'pointer',
-                  width: '100%'
-                }}
               >
                 <option value="cash">Cash</option>
                 <option value="card">Card</option>
@@ -412,8 +402,8 @@ export default function EditPendingPurchasesPage() {
             </div>
             <div>
               <label style={labelStyle}>Payment Status *</label>
-              <select 
-                value={paymentStatus} 
+              <select
+                value={paymentStatus}
                 onChange={(e) => {
                   setPaymentStatus(e.target.value);
                   if (e.target.value !== 'partial') {
@@ -421,11 +411,6 @@ export default function EditPendingPurchasesPage() {
                   }
                 }}
                 required
-                style={{
-                  ...inputStyle,
-                  cursor: 'pointer',
-                  width: '100%'
-                }}
               >
                 <option value="pending">Pending</option>
                 <option value="partial">Partial</option>
@@ -532,13 +517,9 @@ export default function EditPendingPurchasesPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div>
                     <label style={labelStyle}>Product/Service</label>
-                    <select 
-                      value={item.productId} 
+                    <select
+                      value={item.productId}
                       onChange={(e) => fillProduct(idx, e.target.value)}
-                      style={{
-                        ...inputStyle,
-                        cursor: 'pointer'
-                      }}
                     >
                       <option value="">Select or enter manually...</option>
                       {products.map((p) => (

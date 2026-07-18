@@ -331,13 +331,14 @@ export default function AccountantInvoicePage() {
 
   const inputStyle = {
     width: '100%',
-    padding: '0.875rem 1rem',
-    border: '2px solid #e2e8f0',
+    padding: '0.75rem 1rem',
+    border: '2px solid rgba(226, 232, 240, 0.2)',
     borderRadius: '10px',
-    background: 'rgba(255, 255, 255, 0.06)',
-    color: '#e2e8f0',
-    fontSize: '0.95rem',
-    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+    background: 'rgba(15, 23, 42, 0.65)',
+    color: '#f1f5f9',
+    fontSize: '1rem',
+    minHeight: '48px',
+    transition: 'all 0.2s ease',
     boxSizing: 'border-box',
     fontFamily: 'inherit'
   };
@@ -422,7 +423,6 @@ export default function AccountantInvoicePage() {
                 value={customerId} 
                 onChange={(e) => setCustomerId(e.target.value)}
                 required
-                style={{ ...inputStyle, cursor: 'pointer' }}
               >
                 <option value="">Select customer...</option>
                 {customers.map((c) => (
@@ -543,10 +543,6 @@ export default function AccountantInvoicePage() {
                     <select 
                       value={item.stockId ? `stock_${item.stockId}` : item.productId} 
                       onChange={(e) => fillProduct(idx, e.target.value)}
-                      style={{
-                        ...inputStyle,
-                        cursor: 'pointer'
-                      }}
                     >
                       <option value="">Select or enter manually...</option>
                       {/* Regular Products */}
@@ -716,11 +712,6 @@ export default function AccountantInvoicePage() {
                     }
                   }}
                   required
-                  style={{
-                    ...inputStyle,
-                    cursor: 'pointer',
-                    width: '100%'
-                  }}
                 >
                   <option value="sent">Sent (Unpaid)</option>
                   <option value="partial">Partially Paid</option>
