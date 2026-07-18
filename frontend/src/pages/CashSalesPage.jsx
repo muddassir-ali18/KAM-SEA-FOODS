@@ -1,9 +1,15 @@
 import { useEffect, useState, useMemo } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
 export default function CashSalesPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isAccountant = location.pathname.includes('/accountant');
+  const invoiceDetailPath = (id) => (isAccountant ? `/accountant/invoices/${id}` : `/invoices/${id}`);
+
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -22,6 +28,7 @@ export default function CashSalesPage() {
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [manualEntry, setManualEntry] = useState({ description: '', qty: '', price: '' });
   const [productSearch, setProductSearch] = useState('');
+  const [editingId, setEditingId] = useState(null);
 
   const formatCurrency = (amount) => {
     return `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -96,6 +103,7 @@ export default function CashSalesPage() {
   }, [items]);
 
   const resetInvoiceForm = () => {
+    setEditingId(null);
     setInvoiceDate(() => {
       const date = new Date();
       return date.toISOString().split('T')[0];
@@ -120,9 +128,7 @@ export default function CashSalesPage() {
     setFormLoading(true);
     setFormError('');
     try {
-      // Create a cash sale invoice without customer
-      await api.post('/invoices', {
-        // No customerId for cash sales
+      const payload = {
         items: validItems.map((i) => {
           const lineTotal = getLineTotal(i);
           const qty = Number(i.qty || 0);
@@ -130,28 +136,92 @@ export default function CashSalesPage() {
           return {
             productId: i.productId || null,
             description: i.description,
-            qty: qty,
+            qty,
             price: calculatedPrice,
             purchaseId: i.purchaseId || null,
             stockId: i.stockId || null
           };
         }),
-        status: 'paid', // Cash sales are always paid
+        status: 'paid',
         issuedAt: invoiceDate ? new Date(invoiceDate) : new Date(),
-        // dueAt not included for cash sales
         billNumber: billNumber || '',
-        expense: 0, // No expenses for cash sales
-        paid: invoiceTotals.paid,
-        isFinalized: true // Cash sales are immediately finalized
-      });
+        expense: 0,
+        paid: invoiceTotals.paid
+      };
+
+      if (editingId) {
+        await api.put(`/invoices/${editingId}`, payload);
+      } else {
+        await api.post('/invoices', {
+          ...payload,
+          isFinalized: true
+        });
+      }
+
       resetInvoiceForm();
       setShowInvoiceModal(false);
       await loadInvoices();
     } catch (err) {
-      setFormError(err.response?.data?.message || 'Failed to create cash sale');
+      setFormError(err.response?.data?.message || (editingId ? 'Failed to update cash sale' : 'Failed to create cash sale'));
+    } finally {
       setFormLoading(false);
     }
   };
+
+  const startEdit = async (invoiceId) => {
+    try {
+      setFormError('');
+      const res = await api.get(`/invoices/${invoiceId}`);
+      const invoice = res.data;
+      setEditingId(invoiceId);
+      setInvoiceDate(invoice.issuedAt ? new Date(invoice.issuedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
+      setBillNumber(invoice.billNumber || '');
+      setItems(
+        invoice.items?.length
+          ? invoice.items.map((item) => ({
+              productId: item.productId?._id || item.productId || '',
+              description: item.description || '',
+              qty: String(item.qty || 0),
+              price: String(item.price || 0),
+              lineTotal: String((item.qty || 0) * (item.price || 0)),
+              stockId: item.stockId || '',
+              purchaseId: item.purchaseId || ''
+            }))
+          : [{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]
+      );
+      setShowInvoiceModal(true);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to load cash sale');
+    }
+  };
+
+  const handleDelete = async (invoiceId) => {
+    if (!window.confirm('Delete this cash sale? This cannot be undone.')) return;
+    try {
+      await api.delete(`/invoices/${invoiceId}`);
+      if (editingId === invoiceId) {
+        resetInvoiceForm();
+        setShowInvoiceModal(false);
+      }
+      await loadInvoices();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete cash sale');
+    }
+  };
+
+  const renderActions = (inv) => (
+    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+      <button type="button" className="btn secondary" onClick={() => navigate(invoiceDetailPath(inv._id))}>
+        View
+      </button>
+      <button type="button" className="btn secondary" onClick={() => startEdit(inv._id)}>
+        Edit
+      </button>
+      <button type="button" className="btn secondary" onClick={() => handleDelete(inv._id)} style={{ color: '#fca5a5' }}>
+        Delete
+      </button>
+    </div>
+  );
 
   const handlePrintPreview = () => {
     const printData = invoices.map(inv => ({
@@ -365,7 +435,7 @@ export default function CashSalesPage() {
           </h2>
           <div style={{ 
             display: 'grid', 
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
             gap: '1rem',
             marginBottom: '2rem'
           }}>
@@ -430,7 +500,7 @@ export default function CashSalesPage() {
           </h2>
           <div style={{ 
             display: 'grid', 
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
             gap: '1rem',
             marginBottom: '2rem'
           }}>
@@ -541,6 +611,7 @@ export default function CashSalesPage() {
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Date</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
+                  <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -575,6 +646,9 @@ export default function CashSalesPage() {
                     </td>
                     <td style={{ padding: '1rem 1.5rem', textAlign: 'right', color: '#86efac', fontSize: '0.95rem' }}>
                       {currency(inv.totals?.paid || 0)}
+                    </td>
+                    <td style={{ padding: '1rem 1.5rem', textAlign: 'right' }}>
+                      {renderActions(inv)}
                     </td>
                   </tr>
                 ))}
@@ -613,6 +687,7 @@ export default function CashSalesPage() {
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Date</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
+                  <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -647,6 +722,9 @@ export default function CashSalesPage() {
                     </td>
                     <td style={{ padding: '1rem 1.5rem', textAlign: 'right', color: '#86efac', fontSize: '0.95rem' }}>
                       {currency(inv.totals?.paid || 0)}
+                    </td>
+                    <td style={{ padding: '1rem 1.5rem', textAlign: 'right' }}>
+                      {renderActions(inv)}
                     </td>
                   </tr>
                 ))}
@@ -690,7 +768,7 @@ export default function CashSalesPage() {
                 alignItems: 'center',
                 gap: '0.5rem'
               }}>
-                <span style={{ fontSize: '2rem' }}>🖥️</span> POS - Cash Sales
+                <span style={{ fontSize: '2rem' }}>🖥️</span> {editingId ? 'Edit Cash Sale' : 'POS - Cash Sales'}
               </h2>
               <p style={{ margin: '0.25rem 0 0 0', color: '#94a3b8', fontSize: '0.875rem' }}>
                 {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
@@ -912,8 +990,8 @@ export default function CashSalesPage() {
               <form onSubmit={handleInvoiceSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
                 {/* Date and Bill Number */}
                 <div style={{ marginBottom: '1.5rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
-                    <div>
+                  <div className="form-grid cols-2">
+                    <div className="form-field">
                       <label style={{ 
                         display: 'block', 
                         marginBottom: '0.5rem',
@@ -928,18 +1006,9 @@ export default function CashSalesPage() {
                         value={invoiceDate}
                         onChange={(e) => setInvoiceDate(e.target.value)}
                         required
-                        style={{ 
-                          width: '100%', 
-                          padding: '0.75rem',
-                          borderRadius: '8px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem'
-                        }}
                       />
                     </div>
-                    <div>
+                    <div className="form-field">
                       <label style={{ 
                         display: 'block', 
                         marginBottom: '0.5rem',
@@ -954,15 +1023,6 @@ export default function CashSalesPage() {
                         value={billNumber}
                         onChange={(e) => setBillNumber(e.target.value)}
                         placeholder="Auto"
-                        style={{ 
-                          width: '100%', 
-                          padding: '0.75rem',
-                          borderRadius: '8px',
-                          background: 'rgba(255, 255, 255, 0.06)',
-                          border: '1px solid rgba(226, 232, 240, 0.12)',
-                          color: '#e2e8f0',
-                          fontSize: '0.9rem'
-                        }}
                       />
                     </div>
                   </div>
@@ -1379,7 +1439,7 @@ export default function CashSalesPage() {
                     }
                   }}
                 >
-                  {formLoading ? 'Processing...' : `💳 Complete Sale - ${currency(invoiceTotals.grandTotal)}`}
+                  {formLoading ? 'Processing...' : editingId ? `Update Sale - ${currency(invoiceTotals.grandTotal)}` : `Complete Sale - ${currency(invoiceTotals.grandTotal)}`}
                 </button>
               </form>
             </div>

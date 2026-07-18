@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 
 export default function AccountantInvoicePage() {
+  const navigate = useNavigate();
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [stocks, setStocks] = useState([]);
@@ -26,6 +28,49 @@ export default function AccountantInvoicePage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [invoices, setInvoices] = useState([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const currency = (amount = 0) => {
+    return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
+  };
+
+  const resetForm = () => {
+    setEditingId(null);
+    setCustomerId('');
+    setBillNumber('');
+    setBox('');
+    setExpense('');
+    setPaymentStatus('sent');
+    setPaidAmount('');
+    setItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
+    setInvoiceDate(new Date().toISOString().split('T')[0]);
+    const newDueDate = new Date();
+    newDueDate.setDate(newDueDate.getDate() + 30);
+    setDueDate(newDueDate.toISOString().split('T')[0]);
+    setError('');
+    setSuccess('');
+  };
+
+  const loadInvoices = async () => {
+    try {
+      setListLoading(true);
+      const res = await api.get('/invoices');
+      const salesEntries = (res.data || []).filter((inv) => inv.customerId);
+      setInvoices(salesEntries);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      console.error('Error loading sales entries:', err);
+    } finally {
+      setListLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadInvoices();
+  }, []);
 
   useEffect(() => {
     const loadData = async () => {
@@ -169,53 +214,110 @@ export default function AccountantInvoicePage() {
     setError('');
     setSuccess('');
     try {
-      // Check if any item has missing qty - if so, set status to draft
       const hasMissingQty = items.some((i) => !i.qty || i.qty === '' || Number(i.qty) === 0);
-      
-      await api.post('/invoices', {
+      const payload = {
         customerId,
-          items: items.map((i) => {
-          // Use line total to calculate price if line total was manually set
+        items: items.map((i) => {
           const lineTotal = getLineTotal(i);
           const qty = Number(i.qty || 0);
           const calculatedPrice = qty > 0 ? lineTotal / qty : Number(i.price || 0);
           return {
             productId: i.productId || null,
             description: i.description,
-            qty: qty || 0, // Allow 0 or empty qty
+            qty: qty || 0,
             price: calculatedPrice,
             purchaseId: i.purchaseId || null,
-            stockId: i.stockId || null // Link to stock if sold from stock
+            stockId: i.stockId || null
           };
         }),
-        status: hasMissingQty ? 'draft' : paymentStatus, // Set to draft if qty is missing
+        status: hasMissingQty ? 'draft' : paymentStatus,
         issuedAt: invoiceDate ? new Date(invoiceDate) : new Date(),
         dueAt: dueDate ? new Date(dueDate) : null,
         billNumber: billNumber || '',
         box: box || '',
         expense: Number(expense) || 0,
-        paid: hasMissingQty ? 0 : totals.paid // Set paid to 0 if draft
-      });
-      setSuccess(hasMissingQty 
-        ? 'Invoice saved as draft (missing quantity). It will appear in Pending Sales.' 
-        : 'Invoice created successfully!');
-      // Reset form
-      setCustomerId('');
-      setBillNumber('');
-      setBox('');
-      setExpense('');
-      setItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
-      setInvoiceDate(new Date().toISOString().split('T')[0]);
-      const newDueDate = new Date();
-      newDueDate.setDate(newDueDate.getDate() + 30);
-      setDueDate(newDueDate.toISOString().split('T')[0]);
+        paid: hasMissingQty ? 0 : totals.paid
+      };
+
+      if (editingId) {
+        await api.put(`/invoices/${editingId}`, payload);
+        setSuccess('Invoice updated successfully!');
+      } else {
+        await api.post('/invoices', payload);
+        setSuccess(hasMissingQty
+          ? 'Invoice saved as draft (missing quantity). It will appear in Pending Sales.'
+          : 'Invoice created successfully!');
+      }
+
+      resetForm();
+      await loadInvoices();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create invoice');
+      setError(err.response?.data?.message || (editingId ? 'Failed to update invoice' : 'Failed to create invoice'));
       setLoading(false);
     } finally {
       setLoading(false);
     }
   };
+
+  const startEdit = async (invoiceId) => {
+    try {
+      setError('');
+      setSuccess('');
+      const res = await api.get(`/invoices/${invoiceId}`);
+      const invoice = res.data;
+      if (invoice.isFinalized) {
+        setError('This invoice is finalized and cannot be edited.');
+        return;
+      }
+      setEditingId(invoiceId);
+      setCustomerId(invoice.customerId?._id || invoice.customerId || '');
+      setInvoiceDate(invoice.issuedAt ? new Date(invoice.issuedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
+      setDueDate(invoice.dueAt ? new Date(invoice.dueAt).toISOString().split('T')[0] : '');
+      setBillNumber(invoice.billNumber || '');
+      setBox(invoice.box || '');
+      setExpense(String(invoice.expense || invoice.totals?.expense || 0));
+      setPaymentStatus(invoice.status || 'sent');
+      setPaidAmount(String(invoice.totals?.paid || 0));
+      setItems(
+        invoice.items?.length
+          ? invoice.items.map((item) => ({
+              productId: item.productId?._id || item.productId || '',
+              description: item.description || '',
+              qty: String(item.qty || 0),
+              price: String(item.price || 0),
+              lineTotal: String((item.qty || 0) * (item.price || 0)),
+              stockId: item.stockId || '',
+              purchaseId: item.purchaseId || ''
+            }))
+          : [{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to load invoice for editing');
+    }
+  };
+
+  const handleDelete = async (invoiceId) => {
+    if (!window.confirm('Delete this sales entry? This cannot be undone.')) return;
+    try {
+      await api.delete(`/invoices/${invoiceId}`);
+      if (editingId === invoiceId) resetForm();
+      await loadInvoices();
+      setSuccess('Invoice deleted successfully.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete invoice');
+    }
+  };
+
+  const filteredInvoices = invoices.filter((inv) => {
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    return (
+      (inv.billNumber || '').toLowerCase().includes(term) ||
+      (inv.customerId?.name || '').toLowerCase().includes(term) ||
+      inv._id.toLowerCase().includes(term)
+    );
+  });
 
   if (pageLoading) {
     return (
@@ -257,10 +359,6 @@ export default function AccountantInvoicePage() {
     marginBottom: '2rem'
   };
 
-  const currency = (amount = 0) => {
-    return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
-  };
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', padding: '1.5rem', maxWidth: '1400px', margin: '0 auto' }}>
       {/* Header */}
@@ -278,7 +376,7 @@ export default function AccountantInvoicePage() {
           Sales Entry
         </h1>
         <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem' }}>
-          Create new invoice for sales
+          {editingId ? 'Edit existing sales entry' : 'Create new invoice for sales'}
         </p>
       </div>
 
@@ -317,19 +415,14 @@ export default function AccountantInvoicePage() {
             }}></span>
             Customer & Invoice Details
           </h2>
-          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <div style={{ flex: 1, minWidth: '250px' }}>
+          <div className="form-grid cols-4">
+            <div className="form-field">
               <label style={labelStyle}>Customer *</label>
               <select 
                 value={customerId} 
                 onChange={(e) => setCustomerId(e.target.value)}
                 required
-                style={{
-                  ...inputStyle,
-                  cursor: 'pointer',
-                  width: '100%',
-                  minWidth: '200px'
-                }}
+                style={{ ...inputStyle, cursor: 'pointer' }}
               >
                 <option value="">Select customer...</option>
                 {customers.map((c) => (
@@ -339,46 +432,33 @@ export default function AccountantInvoicePage() {
                 ))}
               </select>
             </div>
-            <div style={{ minWidth: '150px' }}>
+            <div className="form-field">
               <label style={labelStyle}>DATE *</label>
               <input 
                 type="date" 
                 value={invoiceDate} 
                 onChange={(e) => setInvoiceDate(e.target.value)}
                 required
-                style={{
-                  ...inputStyle,
-                  width: '100%',
-                  minWidth: '150px'
-                }}
+                style={inputStyle}
               />
             </div>
-            <div style={{ minWidth: '120px' }}>
+            <div className="form-field">
               <label style={labelStyle}>B.NO</label>
               <input 
                 type="text" 
                 value={billNumber} 
                 onChange={(e) => setBillNumber(e.target.value)}
-                style={{
-                  ...inputStyle,
-                  width: '100%',
-                  minWidth: '120px'
-                }}
+                style={inputStyle}
                 placeholder="Bill Number"
               />
             </div>
-            <div style={{ minWidth: '120px' }}>
+            <div className="form-field">
               <label style={labelStyle}>BOX</label>
               <input 
                 type="text" 
                 value={box} 
                 onChange={(e) => setBox(e.target.value.toUpperCase())}
-                style={{
-                  ...inputStyle,
-                  width: '100%',
-                  minWidth: '120px',
-                  textTransform: 'uppercase'
-                }}
+                style={{ ...inputStyle, textTransform: 'uppercase' }}
                 placeholder="Box"
               />
             </div>
@@ -508,16 +588,9 @@ export default function AccountantInvoicePage() {
                     />
                   </div>
 
-                  <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: '1fr 1fr 1fr', 
-                    gap: '1rem', 
-                    width: '100%', 
-                    boxSizing: 'border-box',
-                    alignItems: 'flex-end'
-                  }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                      <label style={{ ...labelStyle, marginBottom: '0.5rem' }}>Quantity</label>
+                  <div className="form-grid cols-3">
+                    <div className="form-field">
+                      <label style={labelStyle}>Quantity</label>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -531,18 +604,12 @@ export default function AccountantInvoicePage() {
                             setItem(idx, { qty: value, lineTotal: String(newLineTotal) });
                           }
                         }}
-                        style={{
-                          ...inputStyle,
-                          height: '48px',
-                          padding: '0.875rem 1rem',
-                          fontSize: '1rem',
-                          textAlign: 'left'
-                        }}
+                        style={inputStyle}
                         placeholder="Optional"
                       />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                      <label style={{ ...labelStyle, marginBottom: '0.5rem' }}>Unit Price (₹) *</label>
+                    <div className="form-field">
+                      <label style={labelStyle}>Unit Price (₹) *</label>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -557,17 +624,11 @@ export default function AccountantInvoicePage() {
                           }
                         }}
                         required
-                        style={{
-                          ...inputStyle,
-                          height: '48px',
-                          padding: '0.875rem 1rem',
-                          fontSize: '1rem',
-                          textAlign: 'left'
-                        }}
+                        style={inputStyle}
                       />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                      <label style={{ ...labelStyle, marginBottom: '0.5rem' }}>Line Total</label>
+                    <div className="form-field">
+                      <label style={labelStyle}>Line Total</label>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -577,7 +638,6 @@ export default function AccountantInvoicePage() {
                           if (value === '' || /^\d*\.?\d*$/.test(value)) {
                             const lineTotal = Number(value) || 0;
                             const qty = Number(item.qty) || 0;
-                            // When line total is edited, recalculate price
                             if (qty > 0 && value !== '') {
                               const newPrice = lineTotal / qty;
                               setItem(idx, { lineTotal: value, price: String(newPrice) });
@@ -588,15 +648,10 @@ export default function AccountantInvoicePage() {
                         }}
                         style={{
                           ...inputStyle,
-                          height: '48px',
-                          padding: '0.875rem 1rem',
-                          fontSize: '1rem',
-                          textAlign: 'center',
                           background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%)',
                           borderColor: 'rgba(102, 126, 234, 0.3)',
                           color: '#ffffff',
-                          fontWeight: '700',
-                          boxShadow: '0 2px 4px rgba(102, 126, 234, 0.2)'
+                          fontWeight: '700'
                         }}
                         placeholder="Auto"
                       />
@@ -772,26 +827,12 @@ export default function AccountantInvoicePage() {
 
         {/* Submit Button */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() => {
-              setCustomerId('');
-              setBillNumber('');
-              setBox('');
-              setExpense('');
-              setPaymentStatus('sent');
-              setPaidAmount('');
-              setItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
-              setInvoiceDate(new Date().toISOString().split('T')[0]);
-              const newDueDate = new Date();
-              newDueDate.setDate(newDueDate.getDate() + 30);
-              setDueDate(newDueDate.toISOString().split('T')[0]);
-              setError('');
-              setSuccess('');
-            }}
-            disabled={loading}
-          >
+          {editingId && (
+            <button type="button" className="btn secondary" onClick={resetForm} disabled={loading}>
+              Cancel Edit
+            </button>
+          )}
+          <button type="button" className="btn secondary" onClick={resetForm} disabled={loading}>
             Reset
           </button>
           <button
@@ -806,10 +847,69 @@ export default function AccountantInvoicePage() {
               fontWeight: '600'
             }}
           >
-            {loading ? 'Creating Invoice...' : '✨ Create Invoice'}
+            {loading ? (editingId ? 'Updating...' : 'Creating...') : (editingId ? 'Update Invoice' : 'Create Invoice')}
           </button>
         </div>
       </form>
+
+      <div style={cardStyle}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#f8fafc' }}>Sales Entries</h2>
+          <input
+            type="text"
+            placeholder="Search by customer, bill no..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{ ...inputStyle, maxWidth: '320px' }}
+          />
+        </div>
+        {listLoading ? (
+          <p style={{ color: '#94a3b8', margin: 0 }}>Loading sales entries...</p>
+        ) : filteredInvoices.length === 0 ? (
+          <p style={{ color: '#94a3b8', margin: 0 }}>No sales entries found.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table" style={{ margin: 0, width: '100%' }}>
+              <thead>
+                <tr>
+                  <th>Bill No</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredInvoices.map((inv) => (
+                  <tr key={inv._id}>
+                    <td>{inv.billNumber || `#${inv._id.slice(-6)}`}</td>
+                    <td>{inv.customerId?.name || '—'}</td>
+                    <td>{inv.issuedAt ? new Date(inv.issuedAt).toLocaleDateString('en-IN') : '—'}</td>
+                    <td>{currency(inv.totals?.total || 0)}</td>
+                    <td>{inv.status || 'draft'}</td>
+                    <td>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <button type="button" className="btn secondary" onClick={() => navigate(`/accountant/invoices/${inv._id}`)}>
+                          View
+                        </button>
+                        {!inv.isFinalized && (
+                          <button type="button" className="btn secondary" onClick={() => startEdit(inv._id)}>
+                            Edit
+                          </button>
+                        )}
+                        <button type="button" className="btn secondary" onClick={() => handleDelete(inv._id)} style={{ color: '#fca5a5' }}>
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -302,8 +302,8 @@ export default function StocksPage() {
         <h3 style={{ marginTop: 0 }}>
           {editingId ? 'Edit Stock Entry' : 'Add Stock Entry'}
         </h3>
-        <form onSubmit={submit} className="grid" style={{ gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-          <div>
+        <form onSubmit={submit} className="form-grid cols-4">
+          <div className="form-field">
             <label>Supplier Name *</label>
             <select 
               value={form.supplierName} 
@@ -318,7 +318,7 @@ export default function StocksPage() {
               ))}
             </select>
           </div>
-          <div>
+          <div className="form-field">
             <label>Product *</label>
             <select 
               value={form.productId} 
@@ -334,7 +334,7 @@ export default function StocksPage() {
               ))}
             </select>
           </div>
-          <div>
+          <div className="form-field">
             <label>Quantity *</label>
             <input
               type="text"
@@ -349,7 +349,7 @@ export default function StocksPage() {
               required
             />
           </div>
-          <div>
+          <div className="form-field">
             <label>Unit *</label>
             <select 
               value={form.unit} 
@@ -366,16 +366,15 @@ export default function StocksPage() {
               <option value="other">other</option>
             </select>
           </div>
-          <div style={{ gridColumn: '1 / -1' }}>
+          <div className="form-field" style={{ gridColumn: '1 / -1' }}>
             <label>Notes</label>
             <textarea 
               value={form.notes} 
               onChange={(e) => setForm({ ...form, notes: e.target.value })} 
               rows="3"
-              style={{ width: '100%', padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.06)', color: '#e2e8f0', border: '1px solid rgba(226, 232, 240, 0.12)', borderRadius: '10px' }}
             />
           </div>
-          <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '1rem' }}>
+          <div className="form-field" style={{ gridColumn: '1 / -1', display: 'flex', gap: '1rem' }}>
             <button type="submit" className="btn">
               {editingId ? 'Update Stock' : 'Add Stock'}
             </button>

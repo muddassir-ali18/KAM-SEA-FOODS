@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User from './models/User.js';
 
-const { MONGO_URI = 'mongodb://localhost:27017/billing' } = process.env;
+const { MONGO_URI = 'mongodb+srv://kamseafoods:kamseafoods2026@cluster0.uodwxmd.mongodb.net/?appName=Cluster0' } = process.env;
 
 async function seed() {
   await mongoose.connect(MONGO_URI);

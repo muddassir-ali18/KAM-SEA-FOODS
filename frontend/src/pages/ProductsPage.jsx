@@ -164,18 +164,14 @@ export default function ProductsPage() {
             </button>
           </div>
         </div>
-        <form className="grid" style={{ gap: '0.5rem' }} onSubmit={submit}>
-          <div>
+        <form className="form-grid cols-4" onSubmit={submit}>
+          <div className="form-field">
             <label>Name *</label>
             <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value.toUpperCase() })} required style={{ textTransform: 'uppercase' }} />
           </div>
-          <div>
+          <div className="form-field">
             <label>Supplier Name</label>
-            <select 
-              value={form.supplierName} 
-              onChange={(e) => setForm({ ...form, supplierName: e.target.value })} 
-              style={{ width: '100%', padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.06)', color: '#e2e8f0', border: '1px solid rgba(226, 232, 240, 0.12)', borderRadius: '10px' }}
-            >
+            <select value={form.supplierName} onChange={(e) => setForm({ ...form, supplierName: e.target.value })}>
               <option value="">Select supplier...</option>
               {suppliers.map((s) => (
                 <option key={s._id} value={s.name}>
@@ -184,7 +180,7 @@ export default function ProductsPage() {
               ))}
             </select>
           </div>
-          <div>
+          <div className="form-field">
             <label>Price *</label>
             <input
               type="text"
@@ -199,14 +195,9 @@ export default function ProductsPage() {
               required
             />
           </div>
-          <div>
+          <div className="form-field">
             <label>Measurement Unit *</label>
-            <select 
-              value={form.measurementUnit} 
-              onChange={(e) => setForm({ ...form, measurementUnit: e.target.value })} 
-              required
-              style={{ width: '100%', padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.06)', color: '#e2e8f0', border: '1px solid rgba(226, 232, 240, 0.12)', borderRadius: '10px' }}
-            >
+            <select value={form.measurementUnit} onChange={(e) => setForm({ ...form, measurementUnit: e.target.value })} required>
               <option value="kg">kg</option>
               <option value="g">g</option>
               <option value="l">l</option>
@@ -217,7 +208,9 @@ export default function ProductsPage() {
               <option value="other">other</option>
             </select>
           </div>
-          <button className="btn">Save</button>
+          <div className="form-field">
+            <button className="btn" type="submit">Save</button>
+          </div>
         </form>
       </div>
       <div className="card">

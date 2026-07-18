@@ -2,6 +2,7 @@ import express from 'express';
 import Joi from 'joi';
 import Invoice from '../models/Invoice.js';
 import Payment from '../models/Payment.js';
+import { adjustStockForItems } from '../utils/stockAdjust.js';
 
 const router = express.Router();
 
@@ -295,14 +296,11 @@ router.post('/', async (req, res) => {
   if (value.items && value.items.length > 0) {
     try {
       const Purchase = (await import('../models/Purchase.js')).default;
-      const Stock = (await import('../models/Stock.js')).default;
-      
+
       for (const item of value.items) {
-        // If item has purchaseId, update purchase soldQty (2.2)
         if (item.purchaseId) {
           const purchase = await Purchase.findById(item.purchaseId);
           if (purchase) {
-            // Find the matching item in purchase
             const purchaseItem = purchase.items.find(
               pi => pi.productId?.toString() === item.productId?.toString()
             );
@@ -312,16 +310,9 @@ router.post('/', async (req, res) => {
             }
           }
         }
-        
-        // If item has stockId, decrease stock quantity (4.2)
-        if (item.stockId) {
-          const stock = await Stock.findById(item.stockId);
-          if (stock) {
-            stock.quantity = Math.max((stock.quantity || 0) - item.qty, 0);
-            await stock.save();
-          }
-        }
       }
+
+      await adjustStockForItems(value.items, 'deduct');
     } catch (err) {
       console.error('Error tracking purchases/stock for invoice:', err);
       // Don't fail invoice creation if tracking fails
@@ -511,8 +502,9 @@ router.put('/:id', async (req, res) => {
   const existingInvoice = await Invoice.findById(req.params.id);
   if (!existingInvoice) return res.status(404).json({ message: 'Invoice not found' });
   
-  // Prevent editing finalized invoices (1.2: finalized bills should be locked from editing)
-  if (existingInvoice.isFinalized) {
+  // Prevent editing finalized invoices, except cash sales (no customer)
+  const isCashSale = !existingInvoice.customerId;
+  if (existingInvoice.isFinalized && !isCashSale) {
     return res.status(403).json({ message: 'Cannot edit finalized invoice. Bill has been finalized and locked.' });
   }
   
@@ -579,7 +571,16 @@ router.put('/:id', async (req, res) => {
   const previousPaid = existingInvoice.totals?.paid || 0;
   const newPaid = totals.paid || 0;
   const paidDiff = newPaid - previousPaid;
-  
+
+  if (value.items && value.items.length > 0) {
+    try {
+      await adjustStockForItems(existingInvoice.items || [], 'restore');
+      await adjustStockForItems(value.items, 'deduct');
+    } catch (err) {
+      console.error('Error adjusting stock for invoice update:', err);
+    }
+  }
+
   const invoice = await Invoice.findByIdAndUpdate(
     req.params.id,
     { ...value, totals },
@@ -670,6 +671,14 @@ router.put('/:id', async (req, res) => {
 });
 
 router.delete('/:id', async (req, res) => {
+  const existingInvoice = await Invoice.findById(req.params.id);
+  if (existingInvoice?.items?.length) {
+    try {
+      await adjustStockForItems(existingInvoice.items, 'restore');
+    } catch (err) {
+      console.error('Error restoring stock for deleted invoice:', err);
+    }
+  }
   await Invoice.findByIdAndDelete(req.params.id);
   await Payment.deleteMany({ invoiceId: req.params.id });
   res.json({ ok: true });
