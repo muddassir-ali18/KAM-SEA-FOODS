@@ -6,6 +6,8 @@ import { fileURLToPath } from 'url';
 import twilio from 'twilio';
 import dotenv from 'dotenv';
 import { authMiddleware } from '../middleware/auth.js';
+import { requireBusinessAccess } from '../middleware/roles.js';
+import { buildSignedFileUrl, verifyFileToken } from '../utils/fileTokens.js';
 
 dotenv.config();
 
@@ -50,6 +52,13 @@ if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
 const TWILIO_WHATSAPP_NUMBER = process.env.TWILIO_WHATSAPP_NUMBER || '';
 const BASE_URL = process.env.BASE_URL || `http://localhost:${process.env.PORT || 4000}`;
 
+function resolveSafeFilename(rawFilename) {
+  if (!rawFilename || typeof rawFilename !== 'string') return null;
+  const safeName = path.basename(rawFilename);
+  if (safeName !== rawFilename || safeName.includes('..')) return null;
+  return safeName;
+}
+
 /**
  * Format phone number for Twilio WhatsApp (E.164 format)
  */
@@ -77,7 +86,7 @@ function formatPhoneNumberForWhatsApp(phone) {
  * Send WhatsApp message with media files
  * Protected with authMiddleware
  */
-router.post('/send-files', authMiddleware, upload.array('files', 5), async (req, res) => {
+router.post('/send-files', authMiddleware, requireBusinessAccess, upload.array('files', 5), async (req, res) => {
   try {
     const { phoneNumber, message, invoiceId, customerId } = req.body;
     
@@ -123,11 +132,9 @@ router.post('/send-files', authMiddleware, upload.array('files', 5), async (req,
     // Option 2: Use a public URL (simpler for now)
     
     // Create public URLs for the files
-    const mediaUrls = files.map(file => {
-      // In production, you'd upload to S3, Cloudinary, or similar
-      // For now, we'll use a public URL if BASE_URL is set correctly
-      const publicUrl = `${BASE_URL}/api/whatsapp/files/${path.basename(file.filename)}`;
-      return publicUrl;
+    const mediaUrls = files.map((file) => {
+      const filename = path.basename(file.filename);
+      return buildSignedFileUrl(filename, BASE_URL);
     });
     
     // Send message with media
@@ -181,17 +188,36 @@ router.post('/send-files', authMiddleware, upload.array('files', 5), async (req,
 });
 
 /**
- * Serve uploaded files (public endpoint for Twilio to fetch)
+ * Serve uploaded files with a short-lived signed token (Twilio + authenticated preview).
  */
 router.get('/files/:filename', (req, res) => {
-  const filename = req.params.filename;
+  const filename = resolveSafeFilename(req.params.filename);
+  if (!filename) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+
+  if (verifyFileToken(filename, req.query.token)) {
+    return serveUploadedFile(filename, res);
+  }
+
+  authMiddleware(req, res, () => {
+    requireBusinessAccess(req, res, () => serveUploadedFile(filename, res));
+  });
+});
+
+function serveUploadedFile(filename, res) {
   const filePath = path.join(uploadDir, filename);
-  
-  if (!fs.existsSync(filePath)) {
+  const resolvedPath = path.resolve(filePath);
+  const resolvedUploadDir = path.resolve(uploadDir);
+
+  if (!resolvedPath.startsWith(resolvedUploadDir)) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+
+  if (!fs.existsSync(resolvedPath)) {
     return res.status(404).json({ error: 'File not found' });
   }
-  
-  // Set appropriate headers
+
   const ext = path.extname(filename).toLowerCase();
   const contentTypeMap = {
     '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -203,12 +229,11 @@ router.get('/files/:filename', (req, res) => {
     '.jpeg': 'image/jpeg',
     '.png': 'image/png'
   };
-  
+
   res.setHeader('Content-Type', contentTypeMap[ext] || 'application/octet-stream');
   res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-  
-  res.sendFile(filePath);
-});
+  res.sendFile(resolvedPath);
+}
 
 export default router;
 

@@ -4,33 +4,40 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User from './models/User.js';
 
-const { MONGO_URI = 'mongodb+srv://kamseafoods:kamseafoods2026@cluster0.uodwxmd.mongodb.net/?appName=Cluster0' } = process.env;
+const { MONGO_URI, SEED_ADMIN_USERNAME, SEED_ADMIN_PASSWORD, SEED_ADMIN_EMAIL } = process.env;
 
 async function seed() {
+  if (!MONGO_URI) {
+    console.error('MONGO_URI is required');
+    process.exit(1);
+  }
+  if (!SEED_ADMIN_USERNAME || !SEED_ADMIN_PASSWORD) {
+    console.error('SEED_ADMIN_USERNAME and SEED_ADMIN_PASSWORD are required');
+    process.exit(1);
+  }
+  if (SEED_ADMIN_PASSWORD.length < 8) {
+    console.error('SEED_ADMIN_PASSWORD must be at least 8 characters');
+    process.exit(1);
+  }
+
   await mongoose.connect(MONGO_URI);
-  const username = process.env.SEED_ADMIN_USERNAME || 'KAM';
-  const password = process.env.SEED_ADMIN_PASSWORD || 'Kamali@123';
-  const email = process.env.SEED_ADMIN_EMAIL || '';
+  const username = SEED_ADMIN_USERNAME.trim();
+  const password = SEED_ADMIN_PASSWORD;
+  const email = SEED_ADMIN_EMAIL?.trim() || '';
   const existing = await User.findOne({ username });
   const passwordHash = await bcrypt.hash(password, 10);
-  
+
   if (existing) {
-    // Update password if provided
-    if (process.env.SEED_ADMIN_PASSWORD) {
-      existing.passwordHash = passwordHash;
-      existing.role = 'admin'; // Ensure role is admin
-      if (email) existing.email = email;
-      await existing.save();
-      console.log('Updated admin user:', username);
-    } else {
-      console.log('Admin already exists:', username, '(use SEED_ADMIN_PASSWORD to update)');
-    }
+    existing.passwordHash = passwordHash;
+    existing.role = 'admin';
+    if (email) existing.email = email;
+    await existing.save();
+    console.log('Updated admin user:', username);
     return process.exit(0);
   }
-  
+
   await User.create({ username, email, passwordHash, role: 'admin' });
   console.log('Created admin user:', username);
-  console.log('Password:', password);
   process.exit(0);
 }
 
@@ -38,4 +45,3 @@ seed().catch((err) => {
   console.error(err);
   process.exit(1);
 });
-

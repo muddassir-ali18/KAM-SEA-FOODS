@@ -4,8 +4,10 @@ import Customer from '../models/Customer.js';
 import Invoice from '../models/Invoice.js';
 import Payment from '../models/Payment.js';
 import Collection from '../models/Collection.js';
+import { blockStaffWrites } from '../middleware/roles.js';
 
 const router = express.Router();
+router.use(blockStaffWrites);
 
 const schema = Joi.object({
   name: Joi.string().min(2).required(),
