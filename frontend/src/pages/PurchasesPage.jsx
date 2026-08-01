@@ -29,6 +29,7 @@ export default function PurchasesPage() {
   const [items, setItems] = useState([{ productId: '', description: '', qty: '', price: '', lineTotal: '' }]);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
+  const [editingPurchaseId, setEditingPurchaseId] = useState(null);
   const navigate = useNavigate();
 
   const formatCurrency = (amount) => {
@@ -111,6 +112,36 @@ export default function PurchasesPage() {
     setExpense('');
     setItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '' }]);
     setFormError('');
+    setEditingPurchaseId(null);
+  };
+
+  const loadPurchaseForEdit = (purchase) => {
+    setSupplier(purchase.supplier || '');
+    setSelectedSupplier(suppliers.find((s) => s.name === purchase.supplier) || null);
+    setPurchaseDate(
+      purchase.purchaseDate
+        ? new Date(purchase.purchaseDate).toISOString().split('T')[0]
+        : new Date().toISOString().split('T')[0]
+    );
+    setInvoiceNumber(purchase.invoiceNumber || '');
+    setBox(purchase.box || '');
+    setPaymentMethod(purchase.paymentMethod || 'cash');
+    setPaymentStatus(purchase.paymentStatus || 'pending');
+    setPaidAmount(String(purchase.totals?.paid || ''));
+    setNotes(purchase.notes || '');
+    setExpense(String(purchase.totals?.expense ?? purchase.expense ?? ''));
+    setItems(
+      (purchase.items?.length ? purchase.items : [{ description: '', qty: '', price: '' }]).map((item) => ({
+        productId: item.productId?._id || item.productId || '',
+        description: item.description || '',
+        qty: item.qty != null ? String(item.qty) : '',
+        price: item.price != null ? String(item.price) : '',
+        lineTotal: String((Number(item.qty) || 0) * (Number(item.price) || 0))
+      }))
+    );
+    setEditingPurchaseId(purchase._id);
+    setFormError('');
+    setShowPurchaseModal(true);
   };
 
   const handlePurchaseSubmit = async (e, isDraft = false) => {
@@ -140,7 +171,7 @@ export default function PurchasesPage() {
     setFormLoading(true);
     setFormError('');
     try {
-      await api.post('/purchases', {
+      const purchasePayload = {
         supplier,
         items: items.map((i) => {
           const lineTotal = getLineTotal(i);
@@ -149,7 +180,7 @@ export default function PurchasesPage() {
           return {
             productId: i.productId || null,
             description: i.description,
-            qty: qty || 0, // Allow 0 or empty qty
+            qty: qty || 0,
             price: calculatedPrice
           };
         }),
@@ -158,7 +189,7 @@ export default function PurchasesPage() {
         box: box || '',
         purchaseDate: purchaseDate ? new Date(purchaseDate) : new Date(),
         paymentMethod,
-        paymentStatus: (isDraft || hasMissingQty) ? 'pending' : paymentStatus, // Set to pending if draft or missing qty
+        paymentStatus: (isDraft || hasMissingQty) ? 'pending' : paymentStatus,
         notes: notes || '',
         totals: {
           subtotal: (isDraft || hasMissingQty) ? 0 : purchaseTotals.subtotal,
@@ -167,12 +198,20 @@ export default function PurchasesPage() {
           paid: (isDraft || hasMissingQty) ? 0 : purchaseTotals.paid,
           balance: (isDraft || hasMissingQty) ? 0 : purchaseTotals.totalBalance
         }
-      });
+      };
+
+      if (editingPurchaseId) {
+        await api.put(`/purchases/${editingPurchaseId}`, purchasePayload);
+      } else {
+        await api.post('/purchases', purchasePayload);
+      }
+
       resetPurchaseForm();
       setShowPurchaseModal(false);
       await loadPurchases();
     } catch (err) {
-      setFormError(err.response?.data?.message || 'Failed to create purchase');
+      setFormError(err.response?.data?.message || 'Failed to save purchase');
+    } finally {
       setFormLoading(false);
     }
   };
@@ -677,6 +716,7 @@ export default function PurchasesPage() {
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</th>
+                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -760,6 +800,15 @@ export default function PurchasesPage() {
                         {currency(p.totals?.balance || 0)}
                       </span>
                     </td>
+                    <td style={{ padding: '1.25rem 1.5rem', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        className="btn secondary"
+                        style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
+                        onClick={() => loadPurchaseForEdit(p)}
+                      >
+                        Edit
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -826,6 +875,7 @@ export default function PurchasesPage() {
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</th>
+                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -908,6 +958,15 @@ export default function PurchasesPage() {
                       }}>
                         {currency(p.totals?.balance || 0)}
                       </span>
+                    </td>
+                    <td style={{ padding: '1.25rem 1.5rem', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        className="btn secondary"
+                        style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
+                        onClick={() => loadPurchaseForEdit(p)}
+                      >
+                        Edit
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -1696,10 +1755,10 @@ export default function PurchasesPage() {
                 color: '#e2e8f0',
                 marginBottom: '0.5rem'
               }}>
-                Create New Purchase
+                {editingPurchaseId ? 'Edit Purchase' : 'Create New Purchase'}
               </h2>
               <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem' }}>
-                Fill in the details below to create a new purchase
+                {editingPurchaseId ? 'Update the purchase details below' : 'Fill in the details below to create a new purchase'}
               </p>
             </div>
 

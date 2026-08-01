@@ -7,6 +7,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [form, setForm] = useState({ name: '', price: '', supplierName: '', measurementUnit: 'kg' });
+  const [editingId, setEditingId] = useState(null);
   const [importing, setImporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -51,16 +52,35 @@ export default function ProductsPage() {
         measurementUnit: form.measurementUnit
       };
       
-      console.log('Submitting product:', payload);
-      const response = await api.post('/products', payload);
-      console.log('Product created:', response.data);
-      
+      if (editingId) {
+        await api.put(`/products/${editingId}`, payload);
+      } else {
+        await api.post('/products', payload);
+      }
+
       setForm({ name: '', price: '', supplierName: '', measurementUnit: 'kg' });
+      setEditingId(null);
       await load();
     } catch (err) {
       console.error('Error submitting product:', err);
       alert('Error: ' + (err.response?.data?.message || err.message));
     }
+  };
+
+  const edit = (product) => {
+    setForm({
+      name: product.name || '',
+      price: String(product.price ?? ''),
+      supplierName: product.supplierName || '',
+      measurementUnit: product.measurementUnit || 'kg'
+    });
+    setEditingId(product._id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEdit = () => {
+    setForm({ name: '', price: '', supplierName: '', measurementUnit: 'kg' });
+    setEditingId(null);
   };
 
   const remove = async (id) => {
@@ -142,7 +162,7 @@ export default function ProductsPage() {
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ flex: 1, minWidth: '200px' }}>
-            <h3 style={{ marginTop: 0, marginBottom: 0 }}>Add Product/Service</h3>
+            <h3 style={{ marginTop: 0, marginBottom: 0 }}>{editingId ? 'Edit Product/Service' : 'Add Product/Service'}</h3>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <label className="btn secondary" style={{ cursor: 'pointer', margin: 0 }}>
@@ -209,7 +229,10 @@ export default function ProductsPage() {
             </select>
           </div>
           <div className="form-actions">
-            <button className="btn" type="submit">Save Product</button>
+            <button className="btn" type="submit">{editingId ? 'Update Product' : 'Save Product'}</button>
+            {editingId && (
+              <button className="btn secondary" type="button" onClick={cancelEdit}>Cancel</button>
+            )}
           </div>
         </form>
       </div>
@@ -240,9 +263,10 @@ export default function ProductsPage() {
                   <td>{currency(p.price)}</td>
                   <td>{p.measurementUnit || 'kg'}</td>
                   <td>
-                    <button className="btn secondary" onClick={() => remove(p._id)}>
-                      Delete
-                    </button>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button className="btn secondary" onClick={() => edit(p)}>Edit</button>
+                      <button className="btn secondary" onClick={() => remove(p._id)}>Delete</button>
+                    </div>
                   </td>
                 </tr>
               ))

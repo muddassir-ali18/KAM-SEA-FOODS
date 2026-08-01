@@ -6,6 +6,7 @@ import { printPreview } from '../utils/print.js';
 export default function SuppliersPage() {
   const [suppliers, setSuppliers] = useState([]);
   const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', notes: '', previousBalance: '' });
+  const [editingId, setEditingId] = useState(null);
   const [importing, setImporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,21 +36,47 @@ export default function SuppliersPage() {
     load();
   }, []);
 
+  const buildSupplierPayload = () => ({
+    name: form.name,
+    contacts: { email: form.email, phone: form.phone },
+    address: form.address,
+    notes: form.notes,
+    previousBalance: parseFloat(form.previousBalance) || 0
+  });
+
   const submit = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/suppliers', {
-        name: form.name,
-        contacts: { email: form.email, phone: form.phone },
-        address: form.address,
-        notes: form.notes,
-        previousBalance: parseFloat(form.previousBalance) || 0
-      });
+      const payload = buildSupplierPayload();
+      if (editingId) {
+        await api.put(`/suppliers/${editingId}`, payload);
+      } else {
+        await api.post('/suppliers', payload);
+      }
       setForm({ name: '', email: '', phone: '', address: '', notes: '', previousBalance: '' });
+      setEditingId(null);
       load();
     } catch (err) {
       alert('Error: ' + (err.response?.data?.message || err.message));
     }
+  };
+
+  const editSupplier = (supplier) => {
+    setForm({
+      name: supplier.name || '',
+      email: supplier.contacts?.email || '',
+      phone: supplier.contacts?.phone || '',
+      address: supplier.address || '',
+      notes: supplier.notes || '',
+      previousBalance: supplier.previousBalance != null ? String(supplier.previousBalance) : ''
+    });
+    setEditingId(supplier._id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEdit = () => {
+    setForm({ name: '', email: '', phone: '', address: '', notes: '', previousBalance: '' });
+    setEditingId(null);
   };
 
   const remove = async (id) => {
@@ -324,7 +351,7 @@ export default function SuppliersPage() {
 
       {/* Add Supplier Form */}
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Add Supplier</h3>
+        <h3 style={{ marginTop: 0 }}>{editingId ? 'Edit Supplier' : 'Add Supplier'}</h3>
         <form onSubmit={submit} className="grid" style={{ gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
           <div>
             <label>Name *</label>
@@ -380,7 +407,10 @@ export default function SuppliersPage() {
             />
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
-            <button type="submit" className="btn">Add Supplier</button>
+            <button type="submit" className="btn">{editingId ? 'Update Supplier' : 'Add Supplier'}</button>
+            {editingId && (
+              <button type="button" className="btn secondary" onClick={cancelEdit}>Cancel</button>
+            )}
           </div>
         </form>
       </div>
@@ -555,6 +585,14 @@ export default function SuppliersPage() {
                     )}
                   </td>
                   <td>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button 
+                      className="btn secondary" 
+                      onClick={() => editSupplier(supplier)}
+                      style={{ padding: '0.5rem 1rem', fontSize: '0.875rem' }}
+                    >
+                      Edit
+                    </button>
                     <button 
                       className="btn secondary" 
                       onClick={() => remove(supplier._id)}
@@ -562,6 +600,7 @@ export default function SuppliersPage() {
                     >
                       Delete
                     </button>
+                    </div>
                   </td>
                 </tr>
               ))}

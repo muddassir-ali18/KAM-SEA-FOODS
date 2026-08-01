@@ -5,7 +5,8 @@ import { printPreview } from '../utils/print.js';
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', billingAddress: '', notes: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', billingAddress: '', notes: '', previousBalance: '' });
+  const [editingId, setEditingId] = useState(null);
   const [importing, setImporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -38,20 +39,58 @@ export default function CustomersPage() {
     load();
   }, []);
 
+  const buildCustomerPayload = () => {
+    const payload = {
+      name: form.name,
+      contacts: { email: form.email, phone: form.phone },
+      billingAddress: form.billingAddress,
+      notes: form.notes
+    };
+    if (form.previousBalance !== '') {
+      payload.manualPreviousBalance = parseFloat(form.previousBalance) || 0;
+    }
+    return payload;
+  };
+
+  const resetCustomerForm = () => {
+    setForm({ name: '', email: '', phone: '', billingAddress: '', notes: '', previousBalance: '' });
+    setEditingId(null);
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/customers', {
-        name: form.name,
-        contacts: { email: form.email, phone: form.phone },
-        billingAddress: form.billingAddress,
-        notes: form.notes
-      });
-      setForm({ name: '', email: '', phone: '', billingAddress: '', notes: '' });
+      const payload = buildCustomerPayload();
+      if (editingId) {
+        await api.put(`/customers/${editingId}`, payload);
+      } else {
+        await api.post('/customers', payload);
+      }
+      resetCustomerForm();
+      setShowAddForm(false);
       load();
     } catch (err) {
       alert('Error: ' + (err.response?.data?.message || err.message));
     }
+  };
+
+  const editCustomer = (customer) => {
+    setForm({
+      name: customer.name || '',
+      email: customer.contacts?.email || '',
+      phone: customer.contacts?.phone || '',
+      billingAddress: customer.billingAddress || '',
+      notes: customer.notes || '',
+      previousBalance:
+        customer.manualPreviousBalance != null
+          ? String(customer.manualPreviousBalance)
+          : customer.previousBalance != null
+            ? String(customer.previousBalance)
+            : ''
+    });
+    setEditingId(customer._id);
+    setShowAddForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const remove = async (id) => {
@@ -482,7 +521,7 @@ export default function CustomersPage() {
                 borderRadius: '3px',
                 display: 'inline-block'
               }}></span>
-              Add New Customer
+              {editingId ? 'Edit Customer' : 'Add New Customer'}
             </h2>
           <form style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }} onSubmit={submit}>
             <div>
@@ -519,6 +558,38 @@ export default function CustomersPage() {
                   e.target.style.borderColor = 'rgba(226, 232, 240, 0.12)';
                   e.target.style.background = 'rgba(255, 255, 255, 0.06)';
                   e.target.style.boxShadow = 'none';
+                }}
+              />
+            </div>
+            <div>
+              <label style={{ 
+                display: 'block', 
+                marginBottom: '0.5rem',
+                fontSize: '0.9rem',
+                fontWeight: '600',
+                color: '#cbd5e1'
+              }}>
+                Previous Balance (opening balance)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={form.previousBalance}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                    setForm({ ...form, previousBalance: value });
+                  }
+                }}
+                placeholder="0.00"
+                style={{ 
+                  width: '100%', 
+                  padding: '0.875rem 1rem',
+                  borderRadius: '10px',
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid rgba(226, 232, 240, 0.12)',
+                  color: '#e2e8f0',
+                  fontSize: '0.95rem'
                 }}
               />
             </div>
@@ -673,11 +744,11 @@ export default function CustomersPage() {
                 placeholder="Additional notes about the customer"
               />
             </div>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
             <button 
               type="submit"
               className="btn" 
               style={{ 
-                marginTop: '0.5rem',
                 background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
                 border: 'none',
                 padding: '0.875rem 1.5rem',
@@ -685,17 +756,15 @@ export default function CustomersPage() {
                 fontWeight: '600',
                 transition: 'all 0.2s ease'
               }}
-              onMouseEnter={(e) => {
-                e.target.style.transform = 'translateY(-2px)';
-                e.target.style.boxShadow = '0 6px 12px rgba(37, 99, 235, 0.35)';
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.transform = 'translateY(0)';
-                e.target.style.boxShadow = '0 4px 6px rgba(37, 99, 235, 0.25)';
-              }}
             >
-               Add Customer
+               {editingId ? 'Update Customer' : 'Add Customer'}
             </button>
+            {editingId && (
+              <button type="button" className="btn secondary" onClick={() => { resetCustomerForm(); setShowAddForm(false); }}>
+                Cancel
+              </button>
+            )}
+            </div>
           </form>
         </div>
         )}
@@ -1029,6 +1098,16 @@ export default function CustomersPage() {
                         textAlign: 'center'
                       }}>
                         <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                          <button 
+                            className="btn secondary" 
+                            onClick={() => editCustomer(c)}
+                            style={{ 
+                              padding: '0.5rem 1rem',
+                              fontSize: '0.85rem'
+                            }}
+                          >
+                            Edit
+                          </button>
                           <button 
                             className="btn secondary" 
                             onClick={() => loadCustomerDetails(c._id)}

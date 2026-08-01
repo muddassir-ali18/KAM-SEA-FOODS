@@ -6,6 +6,7 @@ import { printPreview } from '../utils/print.js';
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState([]);
   const [form, setForm] = useState({ category: '', vendor: '', amount: '', notes: '' });
+  const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingCell, setEditingCell] = useState(null);
@@ -40,21 +41,40 @@ export default function ExpensesPage() {
   const submit = async (e) => {
     e.preventDefault();
     try {
-      const response = await api.post('/expenses', { 
-        ...form, 
+      const payload = {
+        category: form.category,
+        vendor: form.vendor,
         amount: Number(form.amount),
-        occurredAt: new Date().toISOString()
-      });
-      
-      if (response.data && response.data._id) {
-        setExpenses(prev => [response.data, ...prev]);
+        notes: form.notes
+      };
+      if (editingId) {
+        await api.put(`/expenses/${editingId}`, payload);
+      } else {
+        await api.post('/expenses', { ...payload, occurredAt: new Date().toISOString() });
       }
-      
+
       setForm({ category: '', vendor: '', amount: '', notes: '' });
+      setEditingId(null);
       await load();
     } catch (err) {
       alert('Error: ' + (err.response?.data?.message || err.message));
     }
+  };
+
+  const editExpense = (expense) => {
+    setForm({
+      category: expense.category || '',
+      vendor: expense.vendor || '',
+      amount: String(expense.amount ?? ''),
+      notes: expense.notes || ''
+    });
+    setEditingId(expense._id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEdit = () => {
+    setForm({ category: '', vendor: '', amount: '', notes: '' });
+    setEditingId(null);
   };
 
   const startEditing = (rowId, field, currentValue) => {
@@ -422,6 +442,9 @@ export default function ExpensesPage() {
             }}></span>
             Add Expense
           </h2>
+          {editingId && (
+            <p style={{ margin: '0 0 1rem 0', color: '#fde047', fontSize: '0.9rem' }}>Editing expense — update fields and save</p>
+          )}
           <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <div>
               <label style={{ 
@@ -576,29 +599,24 @@ export default function ExpensesPage() {
                 }}
               />
             </div>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
             <button 
               type="submit" 
               className="btn" 
               style={{ 
-                marginTop: '0.5rem',
                 background: 'linear-gradient(90deg, #2563eb, #22d3ee)',
                 border: 'none',
                 padding: '0.875rem 1.5rem',
                 borderRadius: '10px',
-                fontWeight: '600',
-                transition: 'all 0.2s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.transform = 'translateY(-2px)';
-                e.target.style.boxShadow = '0 6px 12px rgba(37, 99, 235, 0.35)';
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.transform = 'translateY(0)';
-                e.target.style.boxShadow = '0 4px 6px rgba(37, 99, 235, 0.25)';
+                fontWeight: '600'
               }}
             >
-              ✨ Add Expense
+              {editingId ? 'Update Expense' : '✨ Add Expense'}
             </button>
+            {editingId && (
+              <button type="button" className="btn secondary" onClick={cancelEdit}>Cancel</button>
+            )}
+            </div>
           </form>
         </div>
 
@@ -1004,6 +1022,20 @@ export default function ExpensesPage() {
                             }}
                           >
                             Details
+                          </button>
+                          <button 
+                            className="btn secondary" 
+                            onClick={() => editExpense(ex)} 
+                            style={{ 
+                              padding: '0.5rem 1rem',
+                              fontSize: '0.85rem',
+                              background: 'rgba(251, 191, 36, 0.15)',
+                              color: '#fde047',
+                              border: '1px solid rgba(251, 191, 36, 0.3)',
+                              transition: 'all 0.2s ease'
+                            }}
+                          >
+                            Edit
                           </button>
                           <button 
                             className="btn secondary" 

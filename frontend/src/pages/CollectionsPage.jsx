@@ -20,6 +20,7 @@ export default function CollectionsPage() {
     notes: '',
     invoiceId: ''
   });
+  const [editingId, setEditingId] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [selectedCustomerBalance, setSelectedCustomerBalance] = useState(null);
@@ -71,6 +72,7 @@ export default function CollectionsPage() {
     });
     setFormError('');
     setSelectedCustomerBalance(null);
+    setEditingId(null);
   };
 
   // Load customer balance due when customer is selected
@@ -99,10 +101,12 @@ export default function CollectionsPage() {
     setFormError('');
 
     try {
-      await api.post('/collections', {
-        ...form,
-        amount: parseFloat(form.amount)
-      });
+      const payload = { ...form, amount: parseFloat(form.amount) };
+      if (editingId) {
+        await api.put(`/collections/${editingId}`, payload);
+      } else {
+        await api.post('/collections', payload);
+      }
       resetForm();
       setShowAddForm(false);
       // Reload both collections and customers to update balance due
@@ -116,6 +120,22 @@ export default function CollectionsPage() {
     } finally {
       setFormLoading(false);
     }
+  };
+
+  const editCollection = (collection) => {
+    setForm({
+      customerId: collection.customerId?._id || collection.customerId || '',
+      amount: String(collection.amount ?? ''),
+      paymentDate: collection.paymentDate
+        ? new Date(collection.paymentDate).toISOString().split('T')[0]
+        : new Date().toISOString().split('T')[0],
+      paymentMethod: collection.paymentMethod || 'cash',
+      notes: collection.notes || '',
+      invoiceId: collection.invoiceId?._id || collection.invoiceId || ''
+    });
+    setEditingId(collection._id);
+    setShowAddForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const remove = async (id) => {
@@ -441,7 +461,7 @@ export default function CollectionsPage() {
                 borderRadius: '3px',
                 display: 'inline-block'
               }}></span>
-              Add New Collection
+              {editingId ? 'Edit Collection' : 'Add New Collection'}
             </h2>
             {formError && (
               <div style={{ 
@@ -669,7 +689,7 @@ export default function CollectionsPage() {
                   e.target.style.boxShadow = '0 4px 6px rgba(37, 99, 235, 0.25)';
                 }}
               >
-                {formLoading ? 'Submitting...' : 'Submit Collection'}
+                {formLoading ? 'Submitting...' : editingId ? 'Update Collection' : 'Submit Collection'}
               </button>
             </form>
           </div>
@@ -923,6 +943,17 @@ export default function CollectionsPage() {
                         padding: '0.75rem 1rem',
                         textAlign: 'center'
                       }}>
+                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                        <button 
+                          className="btn secondary" 
+                          onClick={() => editCollection(c)}
+                          style={{ 
+                            padding: '0.5rem 1rem',
+                            fontSize: '0.85rem'
+                          }}
+                        >
+                          Edit
+                        </button>
                         <button 
                           className="btn secondary" 
                           onClick={() => remove(c._id)}
@@ -945,6 +976,7 @@ export default function CollectionsPage() {
                         >
                           Delete
                         </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
