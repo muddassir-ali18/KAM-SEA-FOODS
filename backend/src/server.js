@@ -76,7 +76,12 @@ const authLimiter = rateLimit({
 app.use(limiter);
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'ok' : 'starting',
+    db: dbReady,
+    timestamp: new Date().toISOString()
+  });
 });
 
 app.use('/api/auth', authLimiter, authRoutes);
@@ -99,26 +104,33 @@ app.use((err, _req, res, _next) => {
 });
 
 async function start() {
-  validateProductionEnv();
-
-  await mongoose.connect(MONGO_URI, {
-    maxPoolSize: 10,
-    serverSelectionTimeoutMS: 5000
-  });
-  console.log('Connected to MongoDB');
-  
-  // Initialize daily payment reminder cron job
   try {
-    initializeReminderCron();
-  } catch (error) {
-    console.error('Error initializing reminder cron job:', error);
+    validateProductionEnv();
+  } catch (err) {
+    console.error('Invalid production configuration', err);
+    process.exit(1);
   }
-  
-  app.listen(PORT, () => console.log(`API listening on port ${PORT}`));
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`API listening on 0.0.0.0:${PORT}`);
+  });
+
+  try {
+    await mongoose.connect(MONGO_URI, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 30000
+    });
+    console.log('Connected to MongoDB');
+
+    try {
+      initializeReminderCron();
+    } catch (error) {
+      console.error('Error initializing reminder cron job:', error);
+    }
+  } catch (err) {
+    console.error('MongoDB connection failed', err);
+  }
 }
 
-start().catch((err) => {
-  console.error('Failed to start server', err);
-  process.exit(1);
-});
+start();
 
