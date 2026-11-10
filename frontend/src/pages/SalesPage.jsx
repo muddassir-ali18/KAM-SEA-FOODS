@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { api } from '../api/client.js';
+import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
@@ -227,20 +228,20 @@ export default function SalesPage() {
       const lineTotal = getLineTotal(i);
       return sum + lineTotal;
     }, 0);
-    const total = subtotal;
-    const expenseAmount = Number(expense) || 0;
-    const balance = Math.max(total - expenseAmount, 0);
     const previousBalance = selectedCustomer?.previousBalance ?? 0;
-    const grandTotal = balance + previousBalance;
     let paid = 0;
+    const draft = computeInvoiceTotals({
+      subtotal,
+      expense,
+      previousBalance,
+      paid: 0
+    });
     if (paymentStatus === 'paid') {
-      paid = grandTotal;
+      paid = draft.grandTotal;
     } else if (paymentStatus === 'partial') {
       paid = Number(paidAmount) || 0;
     }
-    const totalBalance = grandTotal - paid;
-    
-    return { subtotal, total, expense: expenseAmount, balance, previousBalance, grandTotal, paid, totalBalance };
+    return computeInvoiceTotals({ subtotal, expense, previousBalance, paid });
   }, [items, expense, selectedCustomer, paymentStatus, paidAmount]);
 
   const setItem = (idx, patch) => {
@@ -1831,9 +1832,15 @@ export default function SalesPage() {
                       <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Expense:</div>
                       <div style={{ color: '#fca5a5', fontWeight: '600' }}>{currency(invoiceTotals.expense)}</div>
                     </div>
+                    {Math.abs(invoiceTotals.roundOff) >= 0.005 && (
+                      <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
+                        <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Round off:</div>
+                        <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(invoiceTotals.roundOff)}</div>
+                      </div>
+                    )}
                     <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
-                      <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Balance:</div>
-                      <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(invoiceTotals.balance)}</div>
+                      <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Bill total (today):</div>
+                      <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(invoiceTotals.billAmount)}</div>
                     </div>
                     <div style={{ padding: '0.75rem', background: 'rgba(251, 191, 36, 0.15)', borderRadius: '8px' }}>
                       <div style={{ color: '#fde047', marginBottom: '0.25rem' }}>Previous Balance:</div>

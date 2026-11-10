@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { printPreview } from '../utils/print.js';
 import { exportToExcel } from '../utils/excel.js';
+import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import * as XLSX from 'xlsx';
 
 export default function BillDetailPage() {
@@ -34,6 +35,63 @@ export default function BillDetailPage() {
 
   const currency = (amount = 0) => {
     return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
+  };
+
+  const resolveFinancials = (inv) => {
+    if (!inv) return null;
+    if (inv.financialSummary) return inv.financialSummary;
+    const previousBalance =
+      inv.totals?.previousBalance ??
+      inv.customerId?.previousBalance ??
+      0;
+    return computeInvoiceTotals({
+      subtotal: inv.totals?.subtotal ?? 0,
+      expense: inv.totals?.expense ?? inv.expense ?? 0,
+      previousBalance,
+      paid: inv.totals?.paid ?? 0
+    });
+  };
+
+  const financials = resolveFinancials(invoice);
+
+  const summaryRowsHtml = (fin) => {
+    const roundOffRow =
+      fin && Math.abs(fin.roundOff) >= 0.005
+        ? `<tr>
+              <th>Round off:</th>
+              <td class="text-right">${currency(fin.roundOff)}</td>
+            </tr>`
+        : '';
+    return `
+            <tr>
+                <th>Subtotal:</th>
+                <td class="text-right">${currency(fin?.subtotal || 0)}</td>
+              </tr>
+              <tr>
+                <th>Expense:</th>
+                <td class="text-right">${currency(fin?.expense || 0)}</td>
+              </tr>
+              ${roundOffRow}
+              <tr>
+                <th>Bill Total (today):</th>
+                <td class="text-right">${currency(fin?.billAmount || 0)}</td>
+              </tr>
+              <tr>
+                <th>Previous Balance:</th>
+                <td class="text-right">${currency(fin?.previousBalance || 0)}</td>
+              </tr>
+              <tr style="background: #e3f2fd; font-weight: bold;">
+                <th>Grand Total:</th>
+                <td class="text-right">${currency(fin?.grandTotal || 0)}</td>
+              </tr>
+              <tr>
+                <th>Paid:</th>
+                <td class="text-right">${currency(fin?.paid || 0)}</td>
+              </tr>
+              <tr style="background: ${(fin?.totalBalance || 0) > 0 ? '#ffebee' : '#e8f5e9'}; font-weight: bold;">
+                <th>Balance Due:</th>
+                <td class="text-right">${currency(fin?.totalBalance || 0)}</td>
+              </tr>`;
   };
 
   const handlePrint = () => {
@@ -154,30 +212,7 @@ export default function BillDetailPage() {
 
           <div class="summary">
             <table>
-              <tr>
-                <th>Subtotal:</th>
-                <td class="text-right">${currency(invoice.totals?.subtotal || 0)}</td>
-              </tr>
-              <tr>
-                <th>Expense:</th>
-                <td class="text-right">${currency(invoice.totals?.expense || invoice.expense || 0)}</td>
-              </tr>
-              <tr>
-                <th>Previous Balance:</th>
-                <td class="text-right">${currency(invoice.customerId?.previousBalance || 0)}</td>
-              </tr>
-              <tr style="background: #e3f2fd; font-weight: bold;">
-                <th>Total:</th>
-                <td class="text-right">${currency((invoice.totals?.total || 0) + (invoice.customerId?.previousBalance || 0))}</td>
-              </tr>
-              <tr>
-                <th>Paid:</th>
-                <td class="text-right">${currency(invoice.totals?.paid || 0)}</td>
-              </tr>
-              <tr style="background: ${(invoice.totals?.balance || 0) > 0 ? '#ffebee' : '#e8f5e9'}; font-weight: bold;">
-                <th>Balance:</th>
-                <td class="text-right">${currency(invoice.totals?.balance || 0)}</td>
-              </tr>
+              ${summaryRowsHtml(resolveFinancials(invoice))}
             </table>
           </div>
         </body>
@@ -207,12 +242,14 @@ export default function BillDetailPage() {
         'Customer': invoice.customerId?.name || 'Unknown',
         'Date': new Date(invoice.issuedAt).toLocaleDateString('en-IN'),
         'Due Date': invoice.dueAt ? new Date(invoice.dueAt).toLocaleDateString('en-IN') : 'N/A',
-        'Subtotal': invoice.totals?.subtotal || 0,
-        'Expense': invoice.totals?.expense || invoice.expense || 0,
-        'Previous Balance': invoice.customerId?.previousBalance || 0,
-        'Total': invoice.totals?.total || 0,
-        'Paid': invoice.totals?.paid || 0,
-        'Balance': invoice.totals?.balance || 0
+        'Subtotal': financials?.subtotal || 0,
+        'Expense': financials?.expense || 0,
+        'Round Off': financials?.roundOff || 0,
+        'Bill Total': financials?.billAmount || 0,
+        'Previous Balance': financials?.previousBalance || 0,
+        'Grand Total': financials?.grandTotal || 0,
+        'Paid': financials?.paid || 0,
+        'Balance Due': financials?.totalBalance || 0
       },
       ...(invoice.items?.map((item, idx) => ({
         'Item #': idx + 1,
@@ -317,30 +354,7 @@ export default function BillDetailPage() {
           </table>
 
           <table>
-            <tr>
-              <th>Subtotal:</th>
-              <td class="text-right">${currency(invoice.totals?.subtotal || 0)}</td>
-            </tr>
-            <tr>
-              <th>Expense:</th>
-              <td class="text-right">${currency(invoice.totals?.expense || invoice.expense || 0)}</td>
-            </tr>
-            <tr>
-              <th>Previous Balance:</th>
-              <td class="text-right">${currency(invoice.customerId?.previousBalance || 0)}</td>
-            </tr>
-            <tr style="background: #e3f2fd; font-weight: bold;">
-              <th>Total:</th>
-              <td class="text-right">${currency((invoice.totals?.total || 0) + (invoice.customerId?.previousBalance || 0))}</td>
-            </tr>
-            <tr>
-              <th>Paid:</th>
-              <td class="text-right">${currency(invoice.totals?.paid || 0)}</td>
-            </tr>
-            <tr style="background: ${(invoice.totals?.balance || 0) > 0 ? '#ffebee' : '#e8f5e9'}; font-weight: bold;">
-              <th>Balance:</th>
-              <td class="text-right">${currency(invoice.totals?.balance || 0)}</td>
-            </tr>
+            ${summaryRowsHtml(resolveFinancials(invoice))}
           </table>
         </body>
       </html>
@@ -476,8 +490,8 @@ export default function BillDetailPage() {
     const shareText = `Bill Details - ${invoice.billNumber || 'N/A'}\n\n` +
       `Customer: ${invoice.customerId?.name || 'Unknown'}\n` +
       `Date: ${new Date(invoice.issuedAt).toLocaleDateString('en-IN')}\n` +
-      `Total: ${currency(invoice.totals?.total || 0)}\n` +
-      `Balance: ${currency(invoice.totals?.balance || 0)}`;
+      `Grand Total: ${currency(financials?.grandTotal || 0)}\n` +
+      `Balance Due: ${currency(financials?.totalBalance || 0)}`;
 
     if (navigator.share) {
       try {
@@ -511,11 +525,14 @@ export default function BillDetailPage() {
       'Customer': invoice.customerId?.name || 'Unknown',
       'Date': new Date(invoice.issuedAt).toLocaleDateString('en-IN'),
       'Due Date': invoice.dueAt ? new Date(invoice.dueAt).toLocaleDateString('en-IN') : 'N/A',
-      'Subtotal': invoice.totals?.subtotal || 0,
-      'Expense': invoice.totals?.expense || 0,
-      'Total': invoice.totals?.total || 0,
-      'Paid': invoice.totals?.paid || 0,
-      'Balance': invoice.totals?.balance || 0
+      'Subtotal': financials?.subtotal || 0,
+      'Expense': financials?.expense || 0,
+      'Round Off': financials?.roundOff || 0,
+      'Bill Total': financials?.billAmount || 0,
+      'Previous Balance': financials?.previousBalance || 0,
+      'Grand Total': financials?.grandTotal || 0,
+      'Paid': financials?.paid || 0,
+      'Balance Due': financials?.totalBalance || 0
     }];
     exportToExcel(excelData, `bill_${invoice.billNumber || invoice._id}`, Object.keys(excelData[0]));
   };
@@ -791,7 +808,7 @@ export default function BillDetailPage() {
                 <td style={{ padding: '0.5rem', border: '1px solid rgba(226, 232, 240, 0.3)', color: '#e2e8f0' }}>{invoice.customerId?.contacts?.phone || '-'}</td>
                 <td style={{ padding: '0.5rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Previous Balance:</td>
                 <td style={{ padding: '0.5rem', border: '1px solid rgba(226, 232, 240, 0.3)', color: '#fde047', fontWeight: '600' }}>
-                  {currency(invoice.customerId?.previousBalance || 0)}
+                  {currency(financials?.previousBalance || 0)}
                 </td>
               </tr>
             </tbody>
@@ -881,35 +898,49 @@ export default function BillDetailPage() {
               <tr>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', width: '50%', color: '#cbd5e1' }}>Subtotal:</td>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#e2e8f0' }}>
-                  {currency(invoice.totals?.subtotal || 0)}
+                  {currency(financials?.subtotal || 0)}
                 </td>
               </tr>
               <tr>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Expense:</td>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#fca5a5' }}>
-                  {currency(invoice.totals?.expense || invoice.expense || 0)}
+                  {currency(financials?.expense || 0)}
+                </td>
+              </tr>
+              {financials && Math.abs(financials.roundOff) >= 0.005 && (
+                <tr>
+                  <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Round off:</td>
+                  <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#e2e8f0' }}>
+                    {currency(financials.roundOff)}
+                  </td>
+                </tr>
+              )}
+              <tr>
+                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Bill Total (today):</td>
+                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#e2e8f0' }}>
+                  {currency(financials?.billAmount || 0)}
                 </td>
               </tr>
               <tr>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Previous Balance:</td>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#fde047' }}>
-                  {currency(invoice.customerId?.previousBalance || 0)}
+                  {currency(financials?.previousBalance || 0)}
                 </td>
               </tr>
               <tr style={{ background: 'rgba(34, 211, 238, 0.2)', borderTop: '2px solid rgba(226, 232, 240, 0.3)', borderBottom: '2px solid rgba(226, 232, 240, 0.3)' }}>
-                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>Total:</td>
+                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>Grand Total:</td>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>
-                  {currency((invoice.totals?.total || 0) + (invoice.customerId?.previousBalance || 0))}
+                  {currency(financials?.grandTotal || 0)}
                 </td>
               </tr>
               <tr>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Paid:</td>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#86efac' }}>
-                  {currency(invoice.totals?.paid || 0)}
+                  {currency(financials?.paid || 0)}
                 </td>
               </tr>
-              <tr style={{ background: (invoice.totals?.balance || 0) > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)', borderTop: '2px solid rgba(226, 232, 240, 0.3)' }}>
-                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>Balance:</td>
+              <tr style={{ background: (financials?.totalBalance || 0) > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)', borderTop: '2px solid rgba(226, 232, 240, 0.3)' }}>
+                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>Balance Due:</td>
                 <td style={{ 
                   padding: '0.75rem', 
                   border: '1px solid rgba(226, 232, 240, 0.3)', 
@@ -917,9 +948,9 @@ export default function BillDetailPage() {
                   fontFamily: 'monospace', 
                   fontWeight: '700', 
                   fontSize: '1.1rem',
-                  color: (invoice.totals?.balance || 0) > 0 ? '#fca5a5' : '#86efac'
+                  color: (financials?.totalBalance || 0) > 0 ? '#fca5a5' : '#86efac'
                 }}>
-                  {currency(invoice.totals?.balance || 0)}
+                  {currency(financials?.totalBalance || 0)}
                 </td>
               </tr>
             </tbody>

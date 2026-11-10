@@ -44,10 +44,14 @@ const invoiceSchema = new mongoose.Schema(
     totals: {
       subtotal: { type: Number, default: 0 },
       total: { type: Number, default: 0 },
-      expense: { type: Number, default: 0 }, // Total expense
-      balance: { type: Number, default: 0 }, // Balance after expenses (TOTAL - EXPENSES)
+      expense: { type: Number, default: 0 },
+      billAmount: { type: Number, default: 0 },
+      roundOff: { type: Number, default: 0 },
+      previousBalance: { type: Number, default: 0 },
+      grandTotal: { type: Number, default: 0 },
+      balance: { type: Number, default: 0 },
       paid: { type: Number, default: 0 },
-      totalBalance: { type: Number, default: 0 } // Final balance (TOTAL - PAID)
+      totalBalance: { type: Number, default: 0 }
     }
   },
   { timestamps: true }

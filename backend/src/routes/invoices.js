@@ -3,6 +3,10 @@ import Joi from 'joi';
 import Invoice from '../models/Invoice.js';
 import Payment from '../models/Payment.js';
 import { adjustStockForItems } from '../utils/stockAdjust.js';
+import {
+  buildInvoiceTotals,
+  getCustomerPreviousBalanceBeforeInvoice
+} from '../utils/invoiceFinancials.js';
 
 const router = express.Router();
 
@@ -164,13 +168,39 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const invoice = await Invoice.findById(req.params.id)
-      .populate('customerId', 'name contacts previousBalance')
+      .populate('customerId', 'name contacts manualPreviousBalance')
       .populate('createdBy', 'username role')
       .lean();
 
     if (!invoice) {
       return res.status(404).json({ message: 'Invoice not found' });
     }
+
+    const customerRef = invoice.customerId?._id || invoice.customerId;
+    const previousBalanceAtIssue = customerRef
+      ? await getCustomerPreviousBalanceBeforeInvoice(
+          customerRef,
+          invoice.issuedAt,
+          invoice._id
+        )
+      : 0;
+
+    const expense = invoice.totals?.expense ?? invoice.expense ?? 0;
+    const financialSummary = buildInvoiceTotals({
+      items: invoice.items || [],
+      expense,
+      previousBalance:
+        invoice.totals?.previousBalance != null &&
+        invoice.totals.previousBalance !== undefined
+          ? invoice.totals.previousBalance
+          : previousBalanceAtIssue,
+      paid: invoice.totals?.paid ?? 0
+    });
+
+    if (invoice.customerId && typeof invoice.customerId === 'object') {
+      invoice.customerId.previousBalance = financialSummary.previousBalance;
+    }
+    invoice.financialSummary = financialSummary;
 
     // Populate productId in items
     const Product = (await import('../models/Product.js')).default;
@@ -217,13 +247,22 @@ router.post('/', async (req, res) => {
   // Check if any item has missing qty - if so, set status to draft
   const hasMissingQty = value.items.some(item => !item.qty || item.qty === '' || item.qty === null || item.qty === 0);
   
-  const totals = calcTotals(value.items, value.expense || 0);
-  
-  // If paid amount is provided, set it in totals
+  let previousBalance = 0;
+  if (value.customerId) {
+    previousBalance = await getCustomerPreviousBalanceBeforeInvoice(
+      value.customerId,
+      value.issuedAt || new Date(),
+      null
+    );
+  }
+
   const paidAmount = value.paid || 0;
-  totals.paid = paidAmount;
-  totals.balance = Math.max(totals.total - paidAmount, 0);
-  totals.totalBalance = totals.balance;
+  let totals = buildInvoiceTotals({
+    items: value.items,
+    expense: value.expense || 0,
+    previousBalance,
+    paid: paidAmount
+  });
   
   // Sales bills are always created as 'draft' status on purchase day
   // They will be finalized the next day
@@ -259,10 +298,14 @@ router.post('/', async (req, res) => {
     }
   }
   
-  // If status is explicitly set to paid, ensure paid = total
   if (value.status === 'paid') {
-    totals.paid = totals.total;
+    totals.paid = totals.grandTotal;
     totals.balance = 0;
+    totals.totalBalance = 0;
+  } else if (value.status === 'partial' && paidAmount > 0) {
+    totals.paid = Math.min(paidAmount, totals.grandTotal);
+    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
+    totals.totalBalance = totals.balance;
   }
   
   // Auto-generate bill number if not provided
@@ -511,56 +554,55 @@ router.put('/:id', async (req, res) => {
   // Recalculate totals from items (in case items changed)
   // But if items array is empty or invalid, use existing totals
   const expense = value.expense !== undefined ? (value.expense || 0) : (existingInvoice.expense || 0);
-  let totals;
-  if (value.items && value.items.length > 0) {
-    const newTotals = calcTotals(value.items, expense);
-    totals = {
-      subtotal: newTotals.subtotal,
-      total: newTotals.total,
-      expense: newTotals.expense,
-      balance: newTotals.balance,
-      paid: existingInvoice.totals?.paid || 0,
-      totalBalance: newTotals.totalBalance
-    };
-  } else {
-    // Use existing totals if items not provided or empty (status-only update)
-    const newTotals = calcTotals(existingInvoice.items || [], expense);
-    totals = {
-      subtotal: newTotals.subtotal,
-      total: newTotals.total,
-      expense: newTotals.expense,
-      balance: newTotals.balance,
-      paid: existingInvoice.totals?.paid || 0,
-      totalBalance: newTotals.totalBalance
-    };
+  const items =
+    value.items && value.items.length > 0 ? value.items : existingInvoice.items || [];
+  const issuedAt = value.issuedAt || existingInvoice.issuedAt;
+
+  let previousBalance =
+    existingInvoice.totals?.previousBalance != null
+      ? existingInvoice.totals.previousBalance
+      : 0;
+  if (existingInvoice.customerId) {
+    previousBalance = await getCustomerPreviousBalanceBeforeInvoice(
+      existingInvoice.customerId,
+      issuedAt,
+      existingInvoice._id
+    );
   }
-  
+
+  let paidSeed = existingInvoice.totals?.paid || 0;
+  if (value.paid !== undefined) paidSeed = value.paid;
+
+  let totals = buildInvoiceTotals({
+    items,
+    expense,
+    previousBalance,
+    paid: paidSeed
+  });
+
   const previousStatus = existingInvoice.status;
   const newStatus = value.status || existingInvoice.status;
-  
-  // If status is changed to "paid", reset balance to 0 and set paid = total
+
   if (newStatus === 'paid') {
-    totals.paid = totals.total;
+    totals.paid = totals.grandTotal;
     totals.balance = 0;
+    totals.totalBalance = 0;
   } else if (newStatus === 'partial') {
-    // If status is "partial", use the provided paid amount or existing paid amount
     if (value.paid !== undefined) {
-      totals.paid = Math.min(value.paid, totals.total); // Can't pay more than total
-      totals.balance = Math.max(totals.total - totals.paid, 0);
+      totals.paid = Math.min(value.paid, totals.grandTotal);
     } else {
-      // If no paid amount provided, preserve existing paid amount
       totals.paid = existingInvoice.totals?.paid || 0;
-      totals.balance = Math.max(totals.total - totals.paid, 0);
     }
+    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
+    totals.totalBalance = totals.balance;
   } else if (previousStatus === 'paid' && newStatus !== 'paid') {
-    // If changing FROM "paid" to something else, recalculate based on payments
-    // But preserve the paid amount that was set when it was marked as paid
-    totals.paid = existingInvoice.totals?.paid || totals.total;
-    totals.balance = Math.max(totals.total - totals.paid, 0);
+    totals.paid = existingInvoice.totals?.paid || totals.grandTotal;
+    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
+    totals.totalBalance = totals.balance;
   } else {
-    // Preserve existing paid amount, or use 0 if not set
     totals.paid = existingInvoice.totals?.paid || 0;
-    totals.balance = Math.max(totals.total - totals.paid, 0);
+    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
+    totals.totalBalance = totals.balance;
   }
   
   // Ensure status is set
@@ -756,17 +798,19 @@ async function recomputeTotals(invoiceId) {
     { $group: { _id: null, amount: { $sum: '$amount' } } }
   ]);
   const paid = payments[0]?.amount || 0;
+  const grand =
+    invoice.totals?.grandTotal != null
+      ? invoice.totals.grandTotal
+      : buildInvoiceTotals({
+          items: invoice.items || [],
+          expense: invoice.totals?.expense ?? invoice.expense ?? 0,
+          previousBalance: invoice.totals?.previousBalance ?? 0,
+          paid: 0
+        }).grandTotal;
   invoice.totals.paid = paid;
-  invoice.totals.balance = Math.max(invoice.totals.total - paid, 0);
+  invoice.totals.balance = Math.max(grand - paid, 0);
+  invoice.totals.totalBalance = invoice.totals.balance;
   await invoice.save();
-}
-
-function calcTotals(items, expense = 0) {
-  const subtotal = items.reduce((sum, i) => sum + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
-  const total = subtotal; // Total before expenses
-  const balance = Math.max(total - expense, 0); // Balance after expenses
-  const totalBalance = balance; // Total balance (will be updated with paid amount)
-  return { subtotal, total, expense, balance, paid: 0, totalBalance };
 }
 
 export default router;
