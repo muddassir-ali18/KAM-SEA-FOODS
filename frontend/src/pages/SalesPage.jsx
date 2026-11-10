@@ -1,7 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { api } from '../api/client.js';
-import { fetchCustomers, fetchInvoices, fetchProducts, fetchStocks } from '../api/resourceCache.js';
+import { fetchCustomers, fetchInvoices, fetchProducts, fetchStocks, invalidateCache } from '../api/resourceCache.js';
 import { sortByName } from '../utils/sortByName.js';
+import { productSupplierLabel, stockProductId } from '../utils/productStockLabel.js';
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
@@ -267,10 +268,12 @@ export default function SalesPage() {
         const qty = Number(items[idx]?.qty) || 0;
         const price = product?.price || 0;
         const lineTotal = qty * price;
+        const productName = product?.name || stock.productId?.name || '';
         setItem(idx, {
           productId: typeof stock.productId === 'object' ? stock.productId._id : stock.productId,
           stockId: stock._id,
-          description: product?.name || stock.productId?.name || '',
+          purchaseId: stock.purchaseId?._id || stock.purchaseId || '',
+          description: productSupplierLabel(productName, stock.supplierName),
           price: price || '',
           lineTotal: String(lineTotal)
         });
@@ -284,10 +287,17 @@ export default function SalesPage() {
         const qty = Number(items[idx]?.qty) || 0;
         const price = product.price || 0;
         const lineTotal = qty * price;
+        const inStock = stocks.filter(
+          (s) => stockProductId(s) === value && (s.quantity || 0) > 0
+        );
+        const pick = inStock.length === 1 ? inStock[0] : null;
         setItem(idx, {
           productId: value,
-          stockId: '', // Clear stockId for regular products
-          description: product.name,
+          stockId: pick?._id || '',
+          purchaseId: pick?.purchaseId?._id || pick?.purchaseId || '',
+          description: pick
+            ? productSupplierLabel(product.name, pick.supplierName)
+            : product.name,
           price: product.price || '',
           lineTotal: String(lineTotal)
         });
@@ -372,6 +382,7 @@ export default function SalesPage() {
         expense: Number(expense) || 0,
         paid: isDraft ? 0 : invoiceTotals.paid
       });
+      invalidateCache('stocks', 'invoices');
       resetInvoiceForm();
       setShowInvoiceModal(false);
       await loadInvoices();
@@ -1561,7 +1572,7 @@ export default function SalesPage() {
                                     const product = typeof stock.productId === 'object' ? stock.productId : products.find(p => p._id === stock.productId);
                                     return (
                                       <option key={`stock_${stock._id}`} value={`stock_${stock._id}`}>
-                                        {product?.name || 'Unknown'} - {currency(product?.price || 0)} (Stock: {stock.quantity} {stock.unit})
+                                        {productSupplierLabel(product?.name || 'Unknown', stock.supplierName)} — {currency(product?.price || 0)} (Stock: {stock.quantity} {stock.unit})
                                       </option>
                                     );
                                   })}

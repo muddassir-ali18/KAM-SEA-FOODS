@@ -5,6 +5,7 @@ export default function InvoiceSalesDashboardTables({
   invoices = [],
   searchTerm = '',
   invoiceLinkBase = '/invoices',
+  showEnteredBy = false,
 }) {
   const navigate = useNavigate();
 
@@ -90,6 +91,9 @@ export default function InvoiceSalesDashboardTables({
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Due Date</th>
+                  {showEnteredBy && (
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
+                  )}
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Prev. Balance</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Subtotal</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Expense</th>
@@ -242,6 +246,21 @@ export default function InvoiceSalesDashboardTables({
                         day: 'numeric' 
                       }) : '-'}
                     </td>
+                    {showEnteredBy && (
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
+                      <span style={{
+                        display: 'inline-block',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '6px',
+                        background: inv.createdBy?.role === 'sub_admin' ? 'rgba(251, 191, 36, 0.15)' : 'rgba(34, 211, 238, 0.15)',
+                        color: inv.createdBy?.role === 'sub_admin' ? '#fde047' : '#22d3ee',
+                        fontWeight: '500',
+                        fontSize: '0.8rem'
+                      }}>
+                        {inv.createdBy?.username || 'Admin'}
+                      </span>
+                    </td>
+                    )}
                     <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#fde047', fontSize: '0.9rem', fontWeight: '600' }}>
                       {currency(inv.customerId?.previousBalance || 0)}
                     </td>
@@ -338,6 +357,9 @@ export default function InvoiceSalesDashboardTables({
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Due Date</th>
+                  {showEnteredBy && (
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
+                  )}
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Prev. Balance</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Subtotal</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Expense</th>
@@ -490,6 +512,21 @@ export default function InvoiceSalesDashboardTables({
                         day: 'numeric' 
                       }) : '-'}
                     </td>
+                    {showEnteredBy && (
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
+                      <span style={{
+                        display: 'inline-block',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '6px',
+                        background: inv.createdBy?.role === 'sub_admin' ? 'rgba(251, 191, 36, 0.15)' : 'rgba(34, 211, 238, 0.15)',
+                        color: inv.createdBy?.role === 'sub_admin' ? '#fde047' : '#22d3ee',
+                        fontWeight: '500',
+                        fontSize: '0.8rem'
+                      }}>
+                        {inv.createdBy?.username || 'Admin'}
+                      </span>
+                    </td>
+                    )}
                     <td style={{ padding: '0.75rem 1rem', textAlign: 'right', color: '#fde047', fontSize: '0.9rem', fontWeight: '600' }}>
                       {currency(inv.customerId?.previousBalance || 0)}
                     </td>

@@ -1,6 +1,9 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { fetchProducts, fetchStocks, invalidateCache } from '../api/resourceCache.js';
+import { productSupplierLabel, stockProductId } from '../utils/productStockLabel.js';
+import { compareByName } from '../utils/sortByName.js';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
@@ -65,12 +68,12 @@ export default function CashSalesPage() {
     if (showInvoiceModal) {
       const loadFormData = async () => {
         try {
-          const [productsRes, stocksRes] = await Promise.all([
-            api.get('/products'),
-            api.get('/stocks')
+          const [productsData, stocksData] = await Promise.all([
+            fetchProducts(),
+            fetchStocks()
           ]);
-          setProducts(productsRes.data);
-          setStocks(stocksRes.data || []);
+          setProducts(productsData || []);
+          setStocks(stocksData || []);
         } catch (err) {
           if (err.response?.status === 401) return;
           console.error('Error loading form data:', err);
@@ -158,6 +161,7 @@ export default function CashSalesPage() {
         });
       }
 
+      invalidateCache('stocks', 'invoices');
       resetInvoiceForm();
       setShowInvoiceModal(false);
       await loadInvoices();
@@ -257,21 +261,50 @@ export default function CashSalesPage() {
     });
   };
 
-  const fillProduct = (idx, productId) => {
-    const product = products.find((p) => p._id === productId);
-    if (product) {
-      const qty = Number(items[idx]?.qty) || 0;
-      const price = product.price || 0;
-      const lineTotal = qty * price;
-      setItem(idx, {
-        productId,
-        description: product.name,
-        price: product.price || '',
-        lineTotal: String(lineTotal)
+  const resolveStockProduct = (stock) => {
+    if (typeof stock.productId === 'object' && stock.productId) return stock.productId;
+    return products.find((p) => p._id === stockProductId(stock));
+  };
+
+  const sellableStocks = useMemo(() => {
+    return stocks
+      .filter((s) => (s.quantity || 0) > 0 && stockProductId(s))
+      .sort((a, b) => {
+        const pa = resolveStockProduct(a);
+        const pb = resolveStockProduct(b);
+        const la = productSupplierLabel(pa?.name, a.supplierName);
+        const lb = productSupplierLabel(pb?.name, b.supplierName);
+        return compareByName({ name: la }, { name: lb });
       });
-    } else {
-      setItem(idx, { productId, description: '', price: '', lineTotal: '' });
+  }, [stocks, products]);
+
+  const addStockToCart = (stock) => {
+    const product = resolveStockProduct(stock);
+    const price = product?.price || 0;
+    const label = productSupplierLabel(product?.name || 'Item', stock.supplierName);
+    const existingItemIndex = items.findIndex(
+      (i) => i.stockId === stock._id && i.qty && Number(i.qty) > 0
+    );
+    if (existingItemIndex >= 0) {
+      const newQty = (Number(items[existingItemIndex].qty) || 0) + 1;
+      setItem(existingItemIndex, {
+        qty: String(newQty),
+        lineTotal: String(newQty * price)
+      });
+      return;
     }
+    const line = {
+      productId: stockProductId(stock),
+      stockId: stock._id,
+      purchaseId: stock.purchaseId?._id || stock.purchaseId || '',
+      description: label,
+      qty: '1',
+      price: String(price),
+      lineTotal: String(price)
+    };
+    const emptySlotIndex = items.findIndex((i) => !i.stockId && (!i.qty || Number(i.qty) === 0));
+    if (emptySlotIndex >= 0) setItem(emptySlotIndex, line);
+    else setItems((prev) => [...prev, line]);
   };
 
   // Separate today's cash sales and old cash sales
@@ -870,55 +903,18 @@ export default function CashSalesPage() {
                   gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
                   gap: '1rem'
                 }}>
-                  {products.filter(product => 
-                    !productSearch || product.name.toLowerCase().includes(productSearch.toLowerCase())
-                  ).map(product => (
+                  {sellableStocks.filter((stock) => {
+                    const product = resolveStockProduct(stock);
+                    const label = productSupplierLabel(product?.name, stock.supplierName).toLowerCase();
+                    return !productSearch || label.includes(productSearch.toLowerCase());
+                  }).map((stock) => {
+                    const product = resolveStockProduct(stock);
+                    const label = productSupplierLabel(product?.name, stock.supplierName);
+                    return (
                     <button
-                      key={product._id}
+                      key={stock._id}
                       type="button"
-                      onClick={() => {
-                        // Check if product already exists in cart with quantity > 0
-                        const existingItemIndex = items.findIndex(i => 
-                          i.productId === product._id && i.qty && Number(i.qty) > 0
-                        );
-                        if (existingItemIndex >= 0) {
-                          // Increment quantity if item exists
-                          const currentQty = Number(items[existingItemIndex].qty) || 0;
-                          const newQty = currentQty + 1;
-                          const lineTotal = newQty * (product.price || 0);
-                          setItem(existingItemIndex, { 
-                            qty: String(newQty), 
-                            lineTotal: String(lineTotal) 
-                          });
-                        } else {
-                          // Find empty slot or add new item
-                          const emptySlotIndex = items.findIndex(i => !i.productId && (!i.qty || Number(i.qty) === 0));
-                          if (emptySlotIndex >= 0) {
-                            // Use empty slot
-                            setItem(emptySlotIndex, {
-                              productId: product._id,
-                              description: product.name,
-                              qty: '1',
-                              price: String(product.price || 0),
-                              lineTotal: String(product.price || 0),
-                              stockId: '',
-                              purchaseId: ''
-                            });
-                          } else {
-                            // Add new item
-                            const newItem = {
-                              productId: product._id,
-                              description: product.name,
-                              qty: '1',
-                              price: String(product.price || 0),
-                              lineTotal: String(product.price || 0),
-                              stockId: '',
-                              purchaseId: ''
-                            };
-                            setItems(prev => [...prev, newItem]);
-                          }
-                        }
-                      }}
+                      onClick={() => addStockToCart(stock)}
                       style={{
                         background: 'rgba(34, 211, 238, 0.1)',
                         border: '2px solid rgba(34, 211, 238, 0.3)',
@@ -953,7 +949,13 @@ export default function CashSalesPage() {
                         fontSize: '0.95rem',
                         wordBreak: 'break-word'
                       }}>
-                        {product.name}
+                        {label}
+                      </div>
+                      <div style={{ 
+                        color: '#94a3b8', 
+                        fontSize: '0.75rem'
+                      }}>
+                        Stock: {stock.quantity} {stock.unit || 'kg'}
                       </div>
                       <div style={{ 
                         color: '#22d3ee', 
@@ -961,10 +963,11 @@ export default function CashSalesPage() {
                         fontSize: '1rem',
                         fontFamily: 'monospace'
                       }}>
-                        {currency(product.price || 0)}
+                        {currency(product?.price || 0)}
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>

@@ -157,6 +157,7 @@ export default function DashboardPage() {
           invoices={invoices}
           searchTerm={searchTerm}
           invoiceLinkBase="/invoices"
+          showEnteredBy
         />
       )}
 

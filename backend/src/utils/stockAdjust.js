@@ -1,4 +1,5 @@
 import Stock from '../models/Stock.js';
+import { parseProductSupplier } from './productStockLabel.js';
 
 function normalizeItemRef(value) {
   if (!value) return null;
@@ -13,6 +14,20 @@ async function findStockForItem(item) {
 
   const productId = normalizeItemRef(item.productId);
   if (!productId) return null;
+
+  const supplierName = (item.supplierName || parseProductSupplier(item.description).supplierName || '').trim();
+
+  if (supplierName) {
+    let stock = await Stock.findOne({
+      productId,
+      supplierName,
+      quantity: { $gt: 0 }
+    }).sort({ addedToStockDate: 1 });
+    if (!stock) {
+      stock = await Stock.findOne({ productId, supplierName }).sort({ addedToStockDate: 1 });
+    }
+    if (stock) return stock;
+  }
 
   let stock = await Stock.findOne({ productId, quantity: { $gt: 0 } }).sort({ addedToStockDate: 1 });
   if (!stock) {
