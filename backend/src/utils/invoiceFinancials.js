@@ -1,10 +1,18 @@
 import Invoice from '../models/Invoice.js';
 
-/** Round bill amount to nearest rupee (paise dropped). */
+/**
+ * Round bill total to nearest 0 or 5 in the ones place (e.g. 223→220, 226→225, 227→230).
+ */
 export function roundBillAmount(rawAmount) {
-  const rounded = Math.round(Number(rawAmount) || 0);
-  const roundOff = rounded - (Number(rawAmount) || 0);
-  return { billAmount: rounded, roundOff };
+  const n = Math.round(Number(rawAmount) || 0);
+  const ones = n % 10;
+  const base = n - ones;
+  let billAmount = n;
+  if (ones <= 4) billAmount = base;
+  else if (ones <= 6) billAmount = base + 5;
+  else billAmount = base + 10;
+  const roundOff = billAmount - (Number(rawAmount) || 0);
+  return { billAmount, roundOff };
 }
 
 /**

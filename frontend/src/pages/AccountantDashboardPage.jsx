@@ -269,7 +269,6 @@ export default function AccountantDashboardPage() {
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '200px' }}>Products</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>B.NO</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>Status</th>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>SMS</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
@@ -366,19 +365,6 @@ export default function AccountantDashboardPage() {
                         title: inv.isFinalized ? 'Finalized - Cannot be edited' : (inv.status === 'draft' ? 'Draft - Can be edited' : '')
                       }}>
                         {inv.status || 'draft'}{inv.isFinalized ? ' ✓' : ''}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
-                      <span style={{ 
-                        display: 'inline-block',
-                        padding: '0.25rem 0.75rem',
-                        borderRadius: '6px',
-                        background: inv.createdBy?.role === 'sub_admin' ? 'rgba(251, 191, 36, 0.15)' : 'rgba(34, 211, 238, 0.15)',
-                        color: inv.createdBy?.role === 'sub_admin' ? '#fde047' : '#22d3ee',
-                        fontWeight: '500',
-                        fontSize: '0.8rem'
-                      }}>
-                        {inv.createdBy?.username || 'Admin'}
                       </span>
                     </td>
                     <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
@@ -531,7 +517,6 @@ export default function AccountantDashboardPage() {
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '200px' }}>Products</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>B.NO</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>Status</th>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>SMS</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
@@ -628,19 +613,6 @@ export default function AccountantDashboardPage() {
                         title: inv.isFinalized ? 'Finalized - Cannot be edited' : (inv.status === 'draft' ? 'Draft - Can be edited' : '')
                       }}>
                         {inv.status || 'draft'}{inv.isFinalized ? ' ✓' : ''}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
-                      <span style={{ 
-                        display: 'inline-block',
-                        padding: '0.25rem 0.75rem',
-                        borderRadius: '6px',
-                        background: inv.createdBy?.role === 'sub_admin' ? 'rgba(251, 191, 36, 0.15)' : 'rgba(34, 211, 238, 0.15)',
-                        color: inv.createdBy?.role === 'sub_admin' ? '#fde047' : '#22d3ee',
-                        fontWeight: '500',
-                        fontSize: '0.8rem'
-                      }}>
-                        {inv.createdBy?.username || 'Admin'}
                       </span>
                     </td>
                     <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>

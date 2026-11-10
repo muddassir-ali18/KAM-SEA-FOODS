@@ -1,4 +1,16 @@
-/** Round today's bill (subtotal − expense) to nearest rupee. */
+/** Round to nearest 0/5 rupee in ones place (223→220, 226→225, 227→230). */
+export function roundBillAmount(rawAmount) {
+  const n = Math.round(Number(rawAmount) || 0);
+  const ones = n % 10;
+  const base = n - ones;
+  let billAmount = n;
+  if (ones <= 4) billAmount = base;
+  else if (ones <= 6) billAmount = base + 5;
+  else billAmount = base + 10;
+  const roundOff = billAmount - (Number(rawAmount) || 0);
+  return { billAmount, roundOff };
+}
+
 export function computeInvoiceTotals({
   subtotal = 0,
   expense = 0,
@@ -7,8 +19,7 @@ export function computeInvoiceTotals({
 }) {
   const expenseAmount = Number(expense) || 0;
   const billRaw = Math.max(Number(subtotal) - expenseAmount, 0);
-  const billAmount = Math.round(billRaw);
-  const roundOff = billAmount - billRaw;
+  const { billAmount, roundOff } = roundBillAmount(billRaw);
   const prev = Number(previousBalance) || 0;
   const grandTotal = billAmount + prev;
   const paidAmount = Number(paid) || 0;

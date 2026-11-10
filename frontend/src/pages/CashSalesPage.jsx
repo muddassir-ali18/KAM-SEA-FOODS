@@ -249,9 +249,12 @@ export default function CashSalesPage() {
 
   const addItem = () => setItems((prev) => [...prev, { productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
   const removeItem = (idx) => {
-    if (items.length > 1) {
-      setItems((prev) => prev.filter((_, pidx) => pidx !== idx));
-    }
+    setItems((prev) => {
+      const next = prev.filter((_, pidx) => pidx !== idx);
+      return next.length > 0
+        ? next
+        : [{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }];
+    });
   };
 
   const fillProduct = (idx, productId) => {
