@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { api } from '../api/client.js';
 import { fetchCustomers, fetchInvoices, fetchProducts, fetchStocks, invalidateCache } from '../api/resourceCache.js';
 import { sortByName } from '../utils/sortByName.js';
@@ -58,6 +58,8 @@ export default function SalesPage() {
   }, []);
 
   const [stocks, setStocks] = useState([]); // Add stocks state
+  const itemRowRefs = useRef([]);
+  const scrollToNewItemRef = useRef(false);
 
   // Load customers, products, and stocks when modal opens
   useEffect(() => {
@@ -251,7 +253,34 @@ export default function SalesPage() {
     setItems((prev) => prev.map((i, pidx) => (pidx === idx ? { ...i, ...patch } : i)));
   };
 
-  const addItem = () => setItems((prev) => [...prev, { productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
+  const blankLineItem = () => ({
+    productId: '',
+    description: '',
+    qty: '',
+    price: '',
+    lineTotal: '',
+    stockId: '',
+    purchaseId: ''
+  });
+
+  const addItem = () => {
+    scrollToNewItemRef.current = true;
+    setItems((prev) => [...prev, blankLineItem()]);
+  };
+
+  useEffect(() => {
+    if (!scrollToNewItemRef.current || !showInvoiceModal) return;
+    scrollToNewItemRef.current = false;
+    const idx = items.length - 1;
+    requestAnimationFrame(() => {
+      const el = itemRowRefs.current[idx];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const focusable = el.querySelector('select, input');
+        focusable?.focus({ preventScroll: true });
+      }
+    });
+  }, [items.length, showInvoiceModal]);
   const removeItem = (idx) => {
     if (items.length > 1) {
       setItems((prev) => prev.filter((_, pidx) => pidx !== idx));
@@ -318,7 +347,7 @@ export default function SalesPage() {
     setExpense('');
     setPaymentStatus('sent');
     setPaidAmount('');
-    setItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
+    setItems([blankLineItem()]);
     setFormError('');
   };
 
@@ -1480,37 +1509,26 @@ export default function SalesPage() {
                 padding: '1.5rem',
                 marginBottom: '1.5rem'
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <h3 style={{ 
-                    margin: 0, 
-                    fontSize: '1.25rem', 
-                    fontWeight: '700', 
-                    color: '#f8fafc'
-                  }}>
-                    Invoice Items
-                  </h3>
-                  <button 
-                    type="button" 
-                    className="btn secondary" 
-                    onClick={addItem}
-                    style={{ 
-                      padding: '0.5rem 1rem', 
-                      fontSize: '0.9rem'
-                    }}
-                  >
-                    + Add Item
-                  </button>
-                </div>
+                <h3 style={{ 
+                  margin: '0 0 1rem 0', 
+                  fontSize: '1.25rem', 
+                  fontWeight: '700', 
+                  color: '#f8fafc'
+                }}>
+                  Invoice Items
+                </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   {items.map((item, idx) => (
                     <div 
-                      key={idx} 
+                      key={idx}
+                      ref={(el) => { itemRowRefs.current[idx] = el; }}
                       style={{ 
                         background: 'rgba(255, 255, 255, 0.04)',
                         border: '1px solid rgba(226, 232, 240, 0.15)',
                         borderRadius: '12px',
-                        padding: '1rem'
+                        padding: '1rem',
+                        scrollMarginTop: '1rem'
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
@@ -1701,6 +1719,24 @@ export default function SalesPage() {
                     </div>
                   ))}
                 </div>
+
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={addItem}
+                  style={{
+                    width: '100%',
+                    marginTop: '1rem',
+                    padding: '0.75rem 1rem',
+                    fontSize: '0.95rem',
+                    fontWeight: '600',
+                    border: '1px dashed rgba(34, 211, 238, 0.45)',
+                    background: 'rgba(34, 211, 238, 0.08)',
+                    color: '#22d3ee'
+                  }}
+                >
+                  + Add Item
+                </button>
               </div>
 
               {/* Expense Field */}
