@@ -1,5 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { api } from '../api/client.js';
+import { fetchCustomers, fetchInvoices, fetchProducts, fetchStocks } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
@@ -40,8 +42,8 @@ export default function SalesPage() {
   const loadInvoices = async () => {
     try {
       setLoading(true);
-      const res = await api.get('/invoices');
-      setInvoices(res.data || []);
+      const data = await fetchInvoices();
+      setInvoices(data || []);
     } catch (err) {
       if (err.response?.status === 401) return;
       console.error('Error loading invoices:', err);
@@ -61,14 +63,14 @@ export default function SalesPage() {
     if (showInvoiceModal) {
       const loadFormData = async () => {
         try {
-          const [customersRes, productsRes, stocksRes] = await Promise.all([
-            api.get('/customers'),
-            api.get('/products'),
-            api.get('/stocks') // Load stocks (4.1: stock products should appear in product list)
+          const [customersData, productsData, stocksData] = await Promise.all([
+            fetchCustomers(),
+            fetchProducts(),
+            fetchStocks()
           ]);
-          setCustomers(customersRes.data);
-          setProducts(productsRes.data);
-          setStocks(stocksRes.data || []);
+          setCustomers(sortByName(customersData || []));
+          setProducts(productsData || []);
+          setStocks(stocksData || []);
         } catch (err) {
           if (err.response?.status === 401) return;
           console.error('Error loading form data:', err);

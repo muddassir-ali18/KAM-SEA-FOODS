@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
+import { fetchSuppliers, invalidateCache } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
@@ -19,8 +21,8 @@ export default function SuppliersPage() {
     try {
       setLoading(true);
       setError('');
-      const res = await api.get('/suppliers');
-      setSuppliers(res.data);
+      const data = await fetchSuppliers();
+      setSuppliers(sortByName(data || []));
     } catch (err) {
       if (err.response?.status === 401) {
         return;
@@ -54,6 +56,7 @@ export default function SuppliersPage() {
         await api.post('/suppliers', payload);
       }
       setForm({ name: '', email: '', phone: '', address: '', notes: '', previousBalance: '' });
+      invalidateCache('suppliers');
       setEditingId(null);
       load();
     } catch (err) {

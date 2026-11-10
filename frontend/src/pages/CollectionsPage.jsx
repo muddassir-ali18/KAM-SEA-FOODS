@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
+import { fetchCustomers, invalidateCache } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 import { useAuth } from '../hooks/useAuth.jsx';
@@ -42,12 +44,12 @@ export default function CollectionsPage() {
     try {
       setLoading(true);
       setError('');
-      const [collectionsRes, customersRes] = await Promise.all([
+      const [collectionsRes, customersData] = await Promise.all([
         api.get('/collections'),
-        api.get('/customers')
+        fetchCustomers()
       ]);
       setCollections(collectionsRes.data || []);
-      setCustomers(customersRes.data || []);
+      setCustomers(sortByName(customersData || []));
     } catch (err) {
       if (err.response?.status === 401) return;
       setError(err.response?.data?.message || 'Failed to load collections');
@@ -110,10 +112,13 @@ export default function CollectionsPage() {
       resetForm();
       setShowAddForm(false);
       // Reload both collections and customers to update balance due
-      await Promise.all([
-        api.get('/collections').then(res => setCollections(res.data || [])),
-        api.get('/customers').then(res => setCustomers(res.data || []))
+      invalidateCache('customers');
+      const [collectionsRes, customersData] = await Promise.all([
+        api.get('/collections'),
+        fetchCustomers({ force: true })
       ]);
+      setCollections(collectionsRes.data || []);
+      setCustomers(sortByName(customersData || []));
     } catch (err) {
       setFormError(err.response?.data?.message || 'Failed to create collection');
       console.error('Error creating collection:', err);

@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
+import { fetchCustomers, invalidateCache } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
@@ -21,8 +23,8 @@ export default function CustomersPage() {
     try {
       setLoading(true);
       setError('');
-      const res = await api.get('/customers');
-      setCustomers(res.data);
+      const data = await fetchCustomers();
+      setCustomers(sortByName(data || []));
     } catch (err) {
       // Don't show error if it's an auth issue (will be handled by interceptor)
       if (err.response?.status === 401) {
@@ -66,6 +68,7 @@ export default function CustomersPage() {
       } else {
         await api.post('/customers', payload);
       }
+      invalidateCache('customers');
       resetCustomerForm();
       setShowAddForm(false);
       load();
@@ -97,6 +100,7 @@ export default function CustomersPage() {
     if (!confirm('Delete this customer?')) return;
     try {
       await api.delete(`/customers/${id}`);
+      invalidateCache('customers');
       load();
       if (selectedCustomer?._id === id) {
         setSelectedCustomer(null);
@@ -204,16 +208,18 @@ export default function CustomersPage() {
   };
 
   // Filter customers based on search term
-  const filteredCustomers = customers.filter(c => {
-    if (!searchTerm) return true;
-    const search = searchTerm.toLowerCase();
-    return (
-      (c.name || '').toLowerCase().includes(search) ||
-      (c.contacts?.email || '').toLowerCase().includes(search) ||
-      (c.contacts?.phone || '').toLowerCase().includes(search) ||
-      (c.billingAddress || '').toLowerCase().includes(search)
-    );
-  });
+  const filteredCustomers = sortByName(
+    customers.filter((c) => {
+      if (!searchTerm) return true;
+      const search = searchTerm.toLowerCase();
+      return (
+        (c.name || '').toLowerCase().includes(search) ||
+        (c.contacts?.email || '').toLowerCase().includes(search) ||
+        (c.contacts?.phone || '').toLowerCase().includes(search) ||
+        (c.billingAddress || '').toLowerCase().includes(search)
+      );
+    })
+  );
 
   // Calculate summary statistics
   const summary = customers.reduce((acc, c) => {

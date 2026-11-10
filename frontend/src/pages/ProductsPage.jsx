@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
+import { fetchProducts, fetchSuppliersLite } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
@@ -17,13 +19,12 @@ export default function ProductsPage() {
     try {
       setLoading(true);
       setError('');
-      const [productsRes, suppliersRes] = await Promise.all([
-        api.get('/products'),
-        api.get('/suppliers')
+      const [productsData, suppliersData] = await Promise.all([
+        fetchProducts(),
+        fetchSuppliersLite()
       ]);
-      console.log('Products loaded:', productsRes.data);
-      setProducts(Array.isArray(productsRes.data) ? productsRes.data : []);
-      setSuppliers(Array.isArray(suppliersRes.data) ? suppliersRes.data : []);
+      setProducts(Array.isArray(productsData) ? productsData : []);
+      setSuppliers(sortByName(Array.isArray(suppliersData) ? suppliersData : []));
     } catch (err) {
       // Don't show error if it's an auth issue (will be handled by interceptor)
       if (err.response?.status === 401) {

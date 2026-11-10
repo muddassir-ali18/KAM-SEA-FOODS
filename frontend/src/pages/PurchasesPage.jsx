@@ -1,5 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { api } from '../api/client.js';
+import { fetchProducts, fetchSuppliers } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
@@ -245,12 +247,12 @@ export default function PurchasesPage() {
     if (showPurchaseModal) {
       const loadFormData = async () => {
         try {
-          const [suppliersRes, productsRes] = await Promise.all([
-            api.get('/suppliers'),
-            api.get('/products')
+          const [suppliersData, productsData] = await Promise.all([
+            fetchSuppliers(),
+            fetchProducts()
           ]);
-          setSuppliers(suppliersRes.data);
-          setProducts(productsRes.data);
+          setSuppliers(sortByName(suppliersData || []));
+          setProducts(productsData || []);
         } catch (err) {
           if (err.response?.status === 401) return;
           console.error('Error loading form data:', err);

@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
+import { fetchProducts, fetchSuppliersLite } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
@@ -24,23 +26,23 @@ export default function StocksPage() {
     try {
       setLoading(true);
       setError('');
-      const [stocksRes, productsRes, suppliersRes] = await Promise.all([
+      const [stocksRes, productsData, suppliersData] = await Promise.all([
         api.get('/stocks').catch(err => {
           console.error('Error loading stocks:', err);
           return { data: [] };
         }),
-        api.get('/products').catch(err => {
+        fetchProducts().catch((err) => {
           console.error('Error loading products:', err);
-          return { data: [] };
+          return [];
         }),
-        api.get('/suppliers').catch(err => {
+        fetchSuppliersLite().catch((err) => {
           console.error('Error loading suppliers:', err);
-          return { data: [] };
+          return [];
         })
       ]);
       setStocks(Array.isArray(stocksRes.data) ? stocksRes.data : []);
-      setProducts(Array.isArray(productsRes.data) ? productsRes.data : []);
-      setSuppliers(Array.isArray(suppliersRes.data) ? suppliersRes.data : []);
+      setProducts(Array.isArray(productsData) ? productsData : []);
+      setSuppliers(sortByName(Array.isArray(suppliersData) ? suppliersData : []));
     } catch (err) {
       if (err.response?.status === 401) {
         return;
@@ -218,7 +220,7 @@ export default function StocksPage() {
   const getStockStatus = (stock) => {
     const quantity = stock.quantity || 0;
     if (quantity === 0) return { text: 'Out of Stock', color: '#ef4444' };
-    return { text: 'In Stock', color: '#10b981' };
+    return { text: 'In stock', color: '#10b981' };
   };
 
   if (loading && stocks.length === 0) {
@@ -440,12 +442,14 @@ export default function StocksPage() {
                       {stock.quantity || 0}
                     </td>
                     <td>{stock.unit || 'kg'}</td>
-                    <td>
-                      <span style={{ 
-                        padding: '0.25rem 0.75rem', 
-                        borderRadius: '999px', 
+                    <td style={{ minWidth: '6.5rem', whiteSpace: 'nowrap' }}>
+                      <span style={{
+                        display: 'inline-block',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '999px',
                         fontSize: '0.75rem',
                         fontWeight: '600',
+                        whiteSpace: 'nowrap',
                         background: `${status.color}20`,
                         color: status.color,
                         border: `1px solid ${status.color}40`
