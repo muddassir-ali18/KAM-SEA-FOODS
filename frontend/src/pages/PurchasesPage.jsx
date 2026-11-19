@@ -59,7 +59,9 @@ export default function PurchasesPage() {
     }, 0);
     const expenseAmount = Number(expense) || 0;
     const balance = Math.max(subtotal - expenseAmount, 0);
-    const previousBalance = selectedSupplier?.previousBalance || 0;
+    const previousBalance = selectedSupplier
+      ? (Number(selectedSupplier.balance) || Number(selectedSupplier.previousBalance) || 0)
+      : 0;
     const grandTotal = balance + previousBalance;
     
     let paid = 0;
@@ -262,15 +264,31 @@ export default function PurchasesPage() {
     }
   }, [showPurchaseModal]);
 
-  // Load supplier details when supplier is selected
+  // Load supplier balances when supplier is selected (full outstanding, not opening-only)
   useEffect(() => {
-    if (supplier) {
-      const foundSupplier = suppliers.find(s => s.name === supplier);
-      setSelectedSupplier(foundSupplier);
-    } else {
+    if (!supplier) {
       setSelectedSupplier(null);
+      return;
     }
-  }, [supplier, suppliers]);
+    const fromList = suppliers.find((s) => s.name === supplier);
+    if (fromList) setSelectedSupplier(fromList);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await fetchSuppliers({ force: true });
+        if (cancelled) return;
+        const fresh = (data || []).find((s) => s.name === supplier);
+        setSelectedSupplier(fresh || null);
+        if (data?.length) setSuppliers(sortByName(data));
+      } catch (err) {
+        if (err.response?.status !== 401) console.error('Error loading supplier balance:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supplier]);
 
   const handlePrintPreview = () => {
     const printData = purchases.map(p => ({
@@ -1823,6 +1841,31 @@ export default function PurchasesPage() {
                         </option>
                       ))}
                     </select>
+                    {selectedSupplier && (
+                      <ul style={{
+                        margin: '0.75rem 0 0',
+                        padding: '0.75rem 1rem',
+                        listStyle: 'none',
+                        borderRadius: '10px',
+                        background: 'rgba(250, 204, 21, 0.1)',
+                        border: '1px solid rgba(250, 204, 21, 0.2)',
+                        fontSize: '0.85rem',
+                        color: '#cbd5e1'
+                      }}>
+                        <li style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                          <span>Opening balance:</span>
+                          <strong style={{ color: '#fde047', fontFamily: 'monospace' }}>
+                            {currency(Number(selectedSupplier.previousBalance) || 0)}
+                          </strong>
+                        </li>
+                        <li style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Total owed (before this bill):</span>
+                          <strong style={{ color: '#fca5a5', fontFamily: 'monospace' }}>
+                            {currency(Number(selectedSupplier.balance) || Number(selectedSupplier.previousBalance) || 0)}
+                          </strong>
+                        </li>
+                      </ul>
+                    )}
                   </div>
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600', color: '#cbd5e1' }}>

@@ -25,7 +25,8 @@ export default function CollectionsPage() {
   const [editingId, setEditingId] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
-  const [selectedCustomerBalance, setSelectedCustomerBalance] = useState(null);
+  const [selectedCustomerFinancials, setSelectedCustomerFinancials] = useState(null);
+  const [balanceLoading, setBalanceLoading] = useState(false);
 
   const currency = (amount = 0) => {
     return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
@@ -73,24 +74,66 @@ export default function CollectionsPage() {
       invoiceId: ''
     });
     setFormError('');
-    setSelectedCustomerBalance(null);
+    setSelectedCustomerFinancials(null);
     setEditingId(null);
   };
 
-  // Load customer balance due when customer is selected
-  useEffect(() => {
-    if (form.customerId) {
-      const customer = customers.find(c => c._id === form.customerId);
-      if (customer) {
-        // Balance Due = Total outstanding amount (balance field)
-        setSelectedCustomerBalance(customer.balance || 0);
-      } else {
-        setSelectedCustomerBalance(null);
-      }
-    } else {
-      setSelectedCustomerBalance(null);
+  const matchCustomerId = (a, b) => String(a ?? '') === String(b ?? '');
+
+  const applyCustomerFinancials = (customer) => {
+    if (!customer) {
+      setSelectedCustomerFinancials(null);
+      return;
     }
-  }, [form.customerId, customers]);
+    const previousBalance =
+      customer.previousBalance ??
+      customer.manualPreviousBalance ??
+      0;
+    const balanceDue =
+      customer.manualBalance != null && customer.manualBalance !== undefined
+        ? customer.manualBalance
+        : customer.balance != null
+          ? customer.balance
+          : previousBalance;
+    setSelectedCustomerFinancials({
+      previousBalance: Number(previousBalance) || 0,
+      balanceDue: Number(balanceDue) || 0
+    });
+  };
+
+  // Refresh customer balances when selection changes (avoid stale cache / id mismatch)
+  useEffect(() => {
+    if (!form.customerId) {
+      setSelectedCustomerFinancials(null);
+      return;
+    }
+    const fromList = customers.find((c) => matchCustomerId(c._id, form.customerId));
+    if (fromList) applyCustomerFinancials(fromList);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setBalanceLoading(true);
+        const data = await fetchCustomers({ force: true });
+        if (cancelled) return;
+        const fresh = (data || []).find((c) => matchCustomerId(c._id, form.customerId));
+        applyCustomerFinancials(fresh);
+        if (fresh) {
+          setCustomers(sortByName(data || []));
+        }
+      } catch (err) {
+        if (!cancelled && err.response?.status !== 401) {
+          console.error('Error loading customer balance:', err);
+        }
+      } finally {
+        if (!cancelled) setBalanceLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [form.customerId]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -502,7 +545,7 @@ export default function CollectionsPage() {
                     </option>
                   ))}
                 </select>
-                {selectedCustomerBalance !== null && (
+                {form.customerId && (
                   <div style={{
                     marginTop: '0.75rem',
                     padding: '0.875rem 1rem',
@@ -510,24 +553,38 @@ export default function CollectionsPage() {
                     background: 'rgba(250, 204, 21, 0.1)',
                     border: '1px solid rgba(250, 204, 21, 0.2)',
                     display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center'
+                    flexDirection: 'column',
+                    gap: '0.5rem'
                   }}>
-                    <span style={{ 
-                      fontSize: '0.9rem', 
-                      color: '#cbd5e1',
-                      fontWeight: '600'
-                    }}>
-                      Balance Due:
-                    </span>
-                    <span style={{ 
-                      fontSize: '1.1rem', 
-                      color: selectedCustomerBalance > 0 ? '#fca5a5' : '#86efac',
-                      fontWeight: '700',
-                      fontFamily: 'monospace'
-                    }}>
-                      {currency(selectedCustomerBalance)}
-                    </span>
+                    {balanceLoading && !selectedCustomerFinancials ? (
+                      <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Loading balance…</span>
+                    ) : selectedCustomerFinancials ? (
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.9rem', color: '#cbd5e1', fontWeight: '600' }}>
+                            Previous balance:
+                          </span>
+                          <span style={{ fontSize: '1rem', color: '#fde047', fontWeight: '700', fontFamily: 'monospace' }}>
+                            {currency(selectedCustomerFinancials.previousBalance)}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.9rem', color: '#cbd5e1', fontWeight: '600' }}>
+                            Balance due:
+                          </span>
+                          <span style={{
+                            fontSize: '1.1rem',
+                            color: selectedCustomerFinancials.balanceDue > 0 ? '#fca5a5' : '#86efac',
+                            fontWeight: '700',
+                            fontFamily: 'monospace'
+                          }}>
+                            {currency(selectedCustomerFinancials.balanceDue)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Could not load balance for this customer.</span>
+                    )}
                   </div>
                 )}
               </div>
