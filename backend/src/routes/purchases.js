@@ -1,6 +1,7 @@
 import express from 'express';
 import Joi from 'joi';
 import Purchase from '../models/Purchase.js';
+import { removeStockForPurchase, syncPurchaseItemsToStock } from '../utils/purchaseStock.js';
 
 const router = express.Router();
 
@@ -173,7 +174,15 @@ router.post('/', async (req, res) => {
   const totals = { subtotal, expense: expenseAmount, total, paid, balance };
   
   const purchase = await Purchase.create({ ...value, paymentStatus, totals });
-  
+
+  if (!hasMissingQty) {
+    try {
+      await syncPurchaseItemsToStock(purchase);
+    } catch (stockErr) {
+      console.error('Error syncing purchase to stock:', stockErr);
+    }
+  }
+
   // If payment was made, deduct from supplier's previous balance
   if (paid > 0 && supplier) {
     const newPreviousBalance = Math.max((supplier.previousBalance || 0) - paid, 0);
@@ -199,7 +208,16 @@ router.put('/:id/finalize', async (req, res) => {
     purchase.finalizedAt = new Date();
     
     await purchase.save();
-    
+
+    const hasQty = purchase.items?.some((item) => Number(item.qty) > 0);
+    if (hasQty) {
+      try {
+        await syncPurchaseItemsToStock(purchase);
+      } catch (stockErr) {
+        console.error('Error syncing finalized purchase to stock:', stockErr);
+      }
+    }
+
     res.json(purchase);
   } catch (err) {
     console.error('Error finalizing purchase:', err);
@@ -250,7 +268,22 @@ router.put('/:id', async (req, res) => {
     { new: true }
   );
   if (!purchase) return res.status(404).json({ message: 'Purchase not found' });
-  
+
+  const hasQty = purchase.items?.some((item) => Number(item.qty) > 0);
+  if (hasQty) {
+    try {
+      await syncPurchaseItemsToStock(purchase);
+    } catch (stockErr) {
+      console.error('Error syncing updated purchase to stock:', stockErr);
+    }
+  } else {
+    try {
+      await removeStockForPurchase(purchase._id);
+    } catch (stockErr) {
+      console.error('Error removing stock for purchase:', stockErr);
+    }
+  }
+
   // Update supplier's previous balance based on payment difference
   if (paidDiff !== 0 && existingPurchase.supplier) {
     const Supplier = (await import('../models/Supplier.js')).default;
@@ -283,6 +316,12 @@ router.delete('/:id', async (req, res) => {
     }
   }
   
+  try {
+    await removeStockForPurchase(purchase._id);
+  } catch (stockErr) {
+    console.error('Error removing stock for deleted purchase:', stockErr);
+  }
+
   await Purchase.findByIdAndDelete(req.params.id);
   res.json({ ok: true });
 });

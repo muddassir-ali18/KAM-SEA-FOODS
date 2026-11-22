@@ -20,6 +20,7 @@ const stockSchema = Joi.object({
 router.get('/', async (_req, res) => {
   try {
     const stocks = await Stock.find()
+      .sort({ createdAt: -1 })
       .populate({
         path: 'productId',
         select: 'name price supplierName measurementUnit',
@@ -30,8 +31,7 @@ router.get('/', async (_req, res) => {
         select: 'supplier invoiceNumber purchaseDate',
         options: { lean: true }
       })
-      .lean()
-      .sort({ createdAt: -1 });
+      .lean();
     
     // Handle cases where product might be deleted but stock still exists
     const stocksWithProducts = stocks.map(stock => {
