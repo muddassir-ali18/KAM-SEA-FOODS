@@ -256,7 +256,7 @@ export default function CustomersPage() {
         return;
       }
 
-      const IMPORT_BATCH = 25;
+      const IMPORT_BATCH = 200;
 
       const postImportBatch = async (batch) => {
         const res = await api.post('/customers/import', { customers: batch });
@@ -286,7 +286,7 @@ export default function CustomersPage() {
           }
         } else if (status === 504 || err.code === 'ECONNABORTED' || err.message?.includes('504')) {
           alert(
-            'Import timed out (504). Wait for the server to wake up, then import again in smaller files or retry — large imports are sent in batches of 25.'
+            'Import timed out (504). Wait for the server to wake up, then import again — large imports are sent in batches of up to 200.'
           );
           throw err;
         } else {

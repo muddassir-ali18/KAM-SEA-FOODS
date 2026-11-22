@@ -179,8 +179,8 @@ router.post('/import', async (req, res) => {
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: 'customers array is required' });
     }
-    if (items.length > 100) {
-      return res.status(400).json({ message: 'Maximum 100 customers per request; send multiple batches' });
+    if (items.length > 200) {
+      return res.status(400).json({ message: 'Maximum 200 customers per request; send multiple batches' });
     }
 
     const failures = [];
