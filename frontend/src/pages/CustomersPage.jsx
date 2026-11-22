@@ -1,6 +1,9 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
 import { fetchCustomers, fetchInvoicesAggregated, invalidateCache } from '../api/resourceCache.js';
+import { sortByName } from '../utils/sortByName.js';
+import { exportToExcel, readExcelFile, downloadTemplate, getImportField } from '../utils/excel.js';
+import { printPreview } from '../utils/print.js';
 
 function cellString(value) {
   if (value == null) return '';
@@ -15,19 +18,50 @@ function cellEmail(value) {
 
 function cellNumber(value) {
   if (value == null || value === '') return undefined;
-  const n = parseFloat(value);
+  const n = parseFloat(String(value).replace(/,/g, ''));
   return Number.isFinite(n) ? n : undefined;
 }
 
-function rowField(row, ...keys) {
-  for (const key of keys) {
-    if (row[key] != null && row[key] !== '') return row[key];
-  }
-  return undefined;
+function buildCustomerImportPayload(row) {
+  const name = cellString(
+    getImportField(row, 'Name', 'Customer Name', 'Customer', 'Party Name', 'PARTY NAME')
+  );
+  if (name.length < 2) return null;
+
+  const payload = {
+    name,
+    contacts: {
+      email: cellEmail(getImportField(row, 'Email', 'E-mail', 'Email Id')),
+      phone: cellString(
+        getImportField(row, 'Phone', 'Mobile', 'Contact', 'Contact No', 'Phone Number', 'Mobile No')
+      )
+    },
+    billingAddress: cellString(
+      getImportField(row, 'Billing Address', 'Address', 'billingAddress')
+    ),
+    notes: cellString(getImportField(row, 'Notes', 'Remarks'))
+  };
+
+  const manualPreviousBalance = cellNumber(
+    getImportField(row, 'Previous Balance', 'Prev Balance', 'Opening Balance', 'previousBalance')
+  );
+  const manualTodaysPurchase = cellNumber(
+    getImportField(row, "Today's Purchase", 'Todays Purchase', "TODAY'S PURCHASE")
+  );
+  const manualTotal = cellNumber(getImportField(row, 'Total', 'Grand Total'));
+  const manualReceivedAmount = cellNumber(
+    getImportField(row, 'Received Amount', 'Received', 'Collection', 'Paid')
+  );
+  const manualBalance = cellNumber(getImportField(row, 'Balance', 'Outstanding', 'Due'));
+
+  if (manualPreviousBalance != null) payload.manualPreviousBalance = manualPreviousBalance;
+  if (manualTodaysPurchase != null) payload.manualTodaysPurchase = manualTodaysPurchase;
+  if (manualTotal != null) payload.manualTotal = manualTotal;
+  if (manualReceivedAmount != null) payload.manualReceivedAmount = manualReceivedAmount;
+  if (manualBalance != null) payload.manualBalance = manualBalance;
+
+  return payload;
 }
-import { sortByName } from '../utils/sortByName.js';
-import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
-import { printPreview } from '../utils/print.js';
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
@@ -43,12 +77,13 @@ export default function CustomersPage() {
   const [showAddForm, setShowAddForm] = useState(false);
   const fileInputRef = useRef(null);
 
-  const load = async () => {
+  const load = async ({ force = false } = {}) => {
     try {
       setLoading(true);
       setError('');
-      const data = await fetchCustomers();
-      setCustomers(sortByName(data || []));
+      const data = await fetchCustomers({ force });
+      const list = Array.isArray(data) ? data : data?.data || [];
+      setCustomers(sortByName(list));
     } catch (err) {
       // Don't show error if it's an auth issue (will be handled by interceptor)
       if (err.response?.status === 401) {
@@ -204,48 +239,42 @@ export default function CustomersPage() {
       let skipped = 0;
       let lastError = '';
 
+      const customers = [];
       for (const row of data) {
-        const name = cellString(rowField(row, 'Name', 'name'));
-        if (name.length < 2) {
+        const payload = buildCustomerImportPayload(row);
+        if (!payload) {
           skipped += 1;
           continue;
         }
+        customers.push(payload);
+      }
 
-        const payload = {
-          name,
-          contacts: {
-            email: cellEmail(rowField(row, 'Email', 'email')),
-            phone: cellString(rowField(row, 'Phone', 'phone'))
-          },
-          billingAddress: cellString(rowField(row, 'Billing Address', 'billingAddress')),
-          notes: cellString(rowField(row, 'Notes', 'notes'))
-        };
-
-        const manualPreviousBalance = cellNumber(
-          rowField(row, 'Previous Balance', 'previousBalance')
+      if (!customers.length) {
+        alert(
+          `No rows to import. Use a column like Name or Customer Name (header row required). Skipped ${skipped} empty rows.`
         );
-        const manualTodaysPurchase = cellNumber(
-          rowField(row, "Today's Purchase", 'Todays Purchase', 'manualTodaysPurchase')
-        );
-        const manualTotal = cellNumber(rowField(row, 'Total', 'manualTotal'));
-        const manualReceivedAmount = cellNumber(
-          rowField(row, 'Received Amount', 'manualReceivedAmount')
-        );
-        const manualBalance = cellNumber(rowField(row, 'Balance', 'manualBalance'));
+        return;
+      }
 
-        if (manualPreviousBalance != null) payload.manualPreviousBalance = manualPreviousBalance;
-        if (manualTodaysPurchase != null) payload.manualTodaysPurchase = manualTodaysPurchase;
-        if (manualTotal != null) payload.manualTotal = manualTotal;
-        if (manualReceivedAmount != null) payload.manualReceivedAmount = manualReceivedAmount;
-        if (manualBalance != null) payload.manualBalance = manualBalance;
-
-        try {
-          await api.post('/customers', payload);
-          success++;
-        } catch (err) {
-          errors++;
-          lastError = err.response?.data?.message || err.message;
-          console.error('Failed to import row:', row, err);
+      try {
+        const res = await api.post('/customers/import', { customers });
+        success = res.data?.created ?? 0;
+        errors = res.data?.failed ?? 0;
+        const firstFail = res.data?.failures?.[0];
+        if (firstFail) lastError = firstFail.message;
+      } catch (err) {
+        if (err.response?.status === 404 || err.response?.status === 405) {
+          for (const payload of customers) {
+            try {
+              await api.post('/customers', payload);
+              success++;
+            } catch (rowErr) {
+              errors++;
+              lastError = rowErr.response?.data?.message || rowErr.message;
+            }
+          }
+        } else {
+          throw err;
         }
       }
 
@@ -255,9 +284,14 @@ export default function CustomersPage() {
       if (errors) parts.push(`${errors} failed${lastError ? ` (e.g. ${lastError})` : ''}`);
       if (skipped) parts.push(`${skipped} blank rows skipped`);
       alert(`Import complete: ${parts.join(', ')}`);
-      load();
+      load({ force: true });
     } catch (err) {
-      alert('Import failed: ' + err.message);
+      const msg = err.response?.data?.message || err.message;
+      if (err.response?.status === 403) {
+        alert('Import failed: your role cannot add customers. Log in as admin or sub-admin.');
+      } else {
+        alert('Import failed: ' + msg);
+      }
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

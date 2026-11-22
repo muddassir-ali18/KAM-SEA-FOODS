@@ -21,10 +21,26 @@ router.use(blockStaffWrites);
 
 const nameSort = { collation: { locale: 'en', strength: 2 }, sort: { name: 1 } };
 
+const optionalNumber = Joi.alternatives()
+  .try(Joi.number(), Joi.string())
+  .allow(null, '')
+  .custom((value) => {
+    if (value == null || value === '') return null;
+    const n = typeof value === 'number' ? value : parseFloat(String(value).replace(/,/g, ''));
+    return Number.isFinite(n) ? n : null;
+  });
+
 const schema = Joi.object({
-  name: Joi.string().min(2).required(),
+  name: Joi.string().trim().min(2).required(),
   contacts: Joi.object({
-    email: Joi.string().email().allow('', null),
+    email: Joi.string()
+      .allow('', null)
+      .custom((value) => {
+        if (value == null || value === '') return '';
+        const s = String(value).trim();
+        const { error } = Joi.string().email().validate(s);
+        return error ? '' : s;
+      }),
     phone: Joi.alternatives()
       .try(Joi.string(), Joi.number())
       .allow('', null)
@@ -35,11 +51,11 @@ const schema = Joi.object({
   }).optional(),
   billingAddress: Joi.string().allow('', null),
   notes: Joi.string().allow('', null),
-  manualPreviousBalance: Joi.number().allow(null),
-  manualTodaysPurchase: Joi.number().allow(null),
-  manualTotal: Joi.number().allow(null),
-  manualReceivedAmount: Joi.number().allow(null),
-  manualBalance: Joi.number().allow(null)
+  manualPreviousBalance: optionalNumber,
+  manualTodaysPurchase: optionalNumber,
+  manualTotal: optionalNumber,
+  manualReceivedAmount: optionalNumber,
+  manualBalance: optionalNumber
 });
 
 function customerBaseQuery() {
@@ -154,6 +170,39 @@ router.get('/:id/financials', async (req, res) => {
   } catch (error) {
     console.error('Error fetching customer financials:', error);
     res.status(500).json({ message: 'Error fetching customer financials' });
+  }
+});
+
+router.post('/import', async (req, res) => {
+  try {
+    const items = req.body?.customers;
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'customers array is required' });
+    }
+    if (items.length > 500) {
+      return res.status(400).json({ message: 'Maximum 500 customers per import' });
+    }
+
+    let created = 0;
+    const failures = [];
+    for (let i = 0; i < items.length; i++) {
+      const { error, value } = schema.validate(items[i]);
+      if (error) {
+        failures.push({ index: i, name: items[i]?.name, message: error.message });
+        continue;
+      }
+      try {
+        await Customer.create(value);
+        created += 1;
+      } catch (err) {
+        failures.push({ index: i, name: items[i]?.name, message: err.message });
+      }
+    }
+
+    res.status(201).json({ created, failed: failures.length, failures: failures.slice(0, 20) });
+  } catch (error) {
+    console.error('Error importing customers:', error);
+    res.status(500).json({ message: 'Error importing customers' });
   }
 });
 

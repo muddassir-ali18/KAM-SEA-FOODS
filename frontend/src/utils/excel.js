@@ -45,6 +45,72 @@ export function exportToExcel(data, filename, headers, includeHeader = false) {
   XLSX.writeFile(wb, `${filename}.xlsx`);
 }
 
+const HEADER_LABELS = new Set([
+  'name',
+  'customer name',
+  'customer',
+  'party name',
+  'phone',
+  'mobile',
+  'contact',
+  'email',
+  'previous balance',
+  'billing address'
+]);
+
+function isLikelyHeaderCell(cell) {
+  const s = String(cell ?? '')
+    .trim()
+    .toLowerCase();
+  return HEADER_LABELS.has(s);
+}
+
+/** Parse sheet even when row 1 is a title (e.g. KAM) and headers are on row 2+. */
+export function sheetRowsFromWorkbookSheet(sheet) {
+  const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+  if (!aoa.length) return [];
+
+  let headerIndex = -1;
+  for (let i = 0; i < Math.min(aoa.length, 25); i++) {
+    const hits = (aoa[i] || []).filter(isLikelyHeaderCell).length;
+    if (hits >= 1) {
+      headerIndex = i;
+      break;
+    }
+  }
+
+  if (headerIndex < 0) {
+    return XLSX.utils.sheet_to_json(sheet, { defval: '' });
+  }
+
+  const headers = (aoa[headerIndex] || []).map((h) => String(h ?? '').trim());
+  const rows = [];
+  for (let i = headerIndex + 1; i < aoa.length; i++) {
+    const line = aoa[i];
+    if (!line?.some((c) => c != null && String(c).trim() !== '')) continue;
+    const obj = {};
+    headers.forEach((h, idx) => {
+      if (h) obj[h] = line[idx] ?? '';
+    });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+/** Case-insensitive column lookup for import spreadsheets. */
+export function getImportField(row, ...aliases) {
+  const map = new Map(
+    Object.entries(row || {}).map(([k, v]) => [String(k).trim().toLowerCase(), v])
+  );
+  for (const alias of aliases) {
+    const key = alias.toLowerCase();
+    if (!map.has(key)) continue;
+    const v = map.get(key);
+    if (v != null && v !== '') return v;
+  }
+  return undefined;
+}
+
 export function readExcelFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -53,8 +119,7 @@ export function readExcelFile(file) {
         const data = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: 'array' });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const jsonData = XLSX.utils.sheet_to_json(firstSheet);
-        resolve(jsonData);
+        resolve(sheetRowsFromWorkbookSheet(firstSheet));
       } catch (err) {
         reject(err);
       }
