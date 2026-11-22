@@ -52,7 +52,18 @@ export default function CashSalesPage() {
   });
   const [billNumber, setBillNumber] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('paid'); // Cash sales are always paid
-  const [items, setItems] = useState([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
+  const [items, setItems] = useState([
+    {
+      productId: '',
+      description: '',
+      qty: '',
+      price: '',
+      lineTotal: '',
+      stockId: '',
+      purchaseId: '',
+      supplierName: ''
+    }
+  ]);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [showManualEntry, setShowManualEntry] = useState(false);
@@ -122,7 +133,18 @@ export default function CashSalesPage() {
     });
     setBillNumber('');
     setPaymentStatus('paid');
-    setItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
+    setItems([
+      {
+        productId: '',
+        description: '',
+        qty: '',
+        price: '',
+        lineTotal: '',
+        stockId: '',
+        purchaseId: '',
+        supplierName: ''
+      }
+    ]);
     setFormError('');
     setShowManualEntry(false);
     setManualEntry({ description: '', qty: '', price: '' });
@@ -151,7 +173,8 @@ export default function CashSalesPage() {
             qty,
             price: calculatedPrice,
             purchaseId: i.purchaseId || null,
-            stockId: i.stockId || null
+            stockId: i.stockId || null,
+            supplierName: i.supplierName || undefined
           };
         }),
         status: 'paid',
@@ -199,9 +222,21 @@ export default function CashSalesPage() {
               price: String(item.price || 0),
               lineTotal: String((item.qty || 0) * (item.price || 0)),
               stockId: item.stockId || '',
-              purchaseId: item.purchaseId || ''
+              purchaseId: item.purchaseId || '',
+              supplierName: item.supplierName || ''
             }))
-          : [{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]
+          : [
+              {
+                productId: '',
+                description: '',
+                qty: '',
+                price: '',
+                lineTotal: '',
+                stockId: '',
+                purchaseId: '',
+                supplierName: ''
+              }
+            ]
       );
       setShowInvoiceModal(true);
     } catch (err) {
@@ -304,16 +339,18 @@ export default function CashSalesPage() {
 
   const addStockToCart = (stock) => {
     const product = resolveStockProduct(stock);
-    const price = product?.price || 0;
+    const defaultPrice = product?.price || 0;
     const label = productSupplierLabel(product?.name || 'Item', stock.supplierName);
     const existingItemIndex = items.findIndex(
       (i) => i.stockId === stock._id && i.qty && Number(i.qty) > 0
     );
     if (existingItemIndex >= 0) {
-      const newQty = (Number(items[existingItemIndex].qty) || 0) + 1;
+      const row = items[existingItemIndex];
+      const unitPrice = Number(row.price) || defaultPrice;
+      const newQty = (Number(row.qty) || 0) + 1;
       setItem(existingItemIndex, {
         qty: String(newQty),
-        lineTotal: String(newQty * price)
+        lineTotal: String(newQty * unitPrice)
       });
       return;
     }
@@ -321,10 +358,11 @@ export default function CashSalesPage() {
       productId: stockProductId(stock),
       stockId: stock._id,
       purchaseId: stock.purchaseId?._id || stock.purchaseId || '',
+      supplierName: stock.supplierName || '',
       description: label,
       qty: '1',
-      price: String(price),
-      lineTotal: String(price)
+      price: String(defaultPrice),
+      lineTotal: String(defaultPrice)
     };
     const emptySlotIndex = items.findIndex((i) => !i.stockId && (!i.qty || Number(i.qty) === 0));
     if (emptySlotIndex >= 0) setItem(emptySlotIndex, line);
@@ -1086,14 +1124,6 @@ export default function CashSalesPage() {
                               }}>
                                 {item.description || 'Item'}
                               </div>
-                              <div style={{ 
-                                color: '#22d3ee', 
-                                fontSize: '0.9rem',
-                                fontFamily: 'monospace',
-                                fontWeight: '600'
-                              }}>
-                                {currency(item.price || 0)} × {item.qty || 0}
-                              </div>
                             </div>
                             <button
                               type="button"
@@ -1111,7 +1141,12 @@ export default function CashSalesPage() {
                               ×
                             </button>
                           </div>
-                          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '0.7rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
+                                Qty
+                              </label>
+                              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                             <button
                               type="button"
                               onClick={() => {
@@ -1195,16 +1230,48 @@ export default function CashSalesPage() {
                             >
                               +
                             </button>
-                            <div style={{ 
-                              minWidth: '80px',
-                              textAlign: 'right',
-                              color: '#22d3ee',
-                              fontSize: '1rem',
-                              fontFamily: 'monospace',
-                              fontWeight: '700'
-                            }}>
-                              {currency(getLineTotal(item))}
                             </div>
+                            </div>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '0.7rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
+                                Price (editable)
+                              </label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={item.price}
+                                onChange={(e) => {
+                                  const price = e.target.value;
+                                  const qty = Number(item.qty) || 0;
+                                  const lineTotal = qty * (Number(price) || 0);
+                                  setItem(idx, {
+                                    price,
+                                    lineTotal: String(lineTotal)
+                                  });
+                                }}
+                                style={{
+                                  width: '100%',
+                                  padding: '0.5rem',
+                                  borderRadius: '6px',
+                                  background: 'rgba(255, 255, 255, 0.08)',
+                                  border: '1px solid rgba(226, 232, 240, 0.12)',
+                                  color: '#22d3ee',
+                                  fontSize: '0.9rem',
+                                  fontFamily: 'monospace',
+                                  fontWeight: '600'
+                                }}
+                              />
+                            </div>
+                          </div>
+                          <div style={{
+                            textAlign: 'right',
+                            color: '#86efac',
+                            fontSize: '1rem',
+                            fontFamily: 'monospace',
+                            fontWeight: '700'
+                          }}>
+                            Line total: {currency(getLineTotal(item))}
                           </div>
                         </div>
                       );

@@ -36,12 +36,29 @@ async function findStockForItem(item) {
   return stock;
 }
 
+export function itemsForStockAdjust(items = []) {
+  return (items || [])
+    .map((item) => {
+      const stockIdRaw = item?.stockId;
+      const stockId =
+        stockIdRaw && String(stockIdRaw).trim() !== '' ? String(stockIdRaw).trim() : null;
+      return {
+        ...item,
+        qty: Number(item?.qty) || 0,
+        stockId,
+        productId: item?.productId,
+        supplierName: item?.supplierName,
+        description: item?.description
+      };
+    })
+    .filter((item) => item.qty > 0);
+}
+
 export async function adjustStockForItems(items = [], mode = 'deduct') {
   const multiplier = mode === 'restore' ? 1 : -1;
 
-  for (const item of items) {
-    const qty = Number(item.qty) || 0;
-    if (qty <= 0) continue;
+  for (const item of itemsForStockAdjust(items)) {
+    const qty = item.qty;
 
     const stock = await findStockForItem(item);
     if (!stock) continue;

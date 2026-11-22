@@ -23,6 +23,23 @@ import {
 
 const router = express.Router();
 
+function emptyRefToNull(value) {
+  if (value == null || value === '') return null;
+  const s = String(value).trim();
+  return s === '' ? null : value;
+}
+
+function sanitizeInvoiceLineItems(items = []) {
+  return items.map((item) => ({
+    ...item,
+    productId: emptyRefToNull(item.productId),
+    purchaseId: emptyRefToNull(item.purchaseId),
+    stockId: emptyRefToNull(item.stockId),
+    qty: Number(item.qty) || 0,
+    price: Number(item.price) || 0
+  }));
+}
+
 const itemSchema = Joi.object({
   productId: Joi.string().allow(null, ''),
   description: Joi.string().allow('', null),
@@ -226,7 +243,9 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   const { error, value } = invoiceSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.message });
-  
+
+  value.items = sanitizeInvoiceLineItems(value.items);
+
   // For cash sales, customerId can be null
   if (!value.customerId || (typeof value.customerId === 'string' && value.customerId.trim() === '')) {
     value.customerId = null;
@@ -543,7 +562,9 @@ router.put('/:id', async (req, res) => {
   // But if items array is empty or invalid, use existing totals
   const expense = value.expense !== undefined ? (value.expense || 0) : (existingInvoice.expense || 0);
   const items =
-    value.items && value.items.length > 0 ? value.items : existingInvoice.items || [];
+    value.items && value.items.length > 0
+      ? sanitizeInvoiceLineItems(value.items)
+      : existingInvoice.items || [];
   const issuedAt = value.issuedAt || existingInvoice.issuedAt;
 
   let previousBalance =
@@ -603,9 +624,10 @@ router.put('/:id', async (req, res) => {
   const paidDiff = newPaid - previousPaid;
 
   if (value.items && value.items.length > 0) {
+    value.items = items;
     try {
       await adjustStockForItems(existingInvoice.items || [], 'restore');
-      await adjustStockForItems(value.items, 'deduct');
+      await adjustStockForItems(items, 'deduct');
     } catch (err) {
       console.error('Error adjusting stock for invoice update:', err);
     }
