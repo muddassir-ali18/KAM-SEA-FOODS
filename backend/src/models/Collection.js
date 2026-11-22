@@ -12,6 +12,11 @@ const collectionSchema = new mongoose.Schema(
       required: true,
       min: 0
     },
+    discount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
     paymentDate: { 
       type: Date, 
       required: true,

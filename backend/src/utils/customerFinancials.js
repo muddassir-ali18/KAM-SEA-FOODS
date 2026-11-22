@@ -3,6 +3,13 @@
  * Logic must stay identical to pre-Stage-3 behavior.
  */
 
+/** Amount credited to customer balance after discount (amount − discount). */
+export function collectionAppliedAmount(col) {
+  const amount = Number(col?.amount) || 0;
+  const discount = Number(col?.discount) || 0;
+  return Math.max(amount - discount, 0);
+}
+
 export function getTodayMidnightMs(refDate = new Date()) {
   const today = new Date(refDate);
   today.setHours(0, 0, 0, 0);
@@ -25,7 +32,10 @@ export function indexCollectionAmountsByCustomer(allCollections) {
   for (const col of allCollections || []) {
     const id = col.customerId?.toString();
     if (!id) continue;
-    collectionsByCustomer.set(id, (collectionsByCustomer.get(id) || 0) + (col.amount || 0));
+    collectionsByCustomer.set(
+      id,
+      (collectionsByCustomer.get(id) || 0) + collectionAppliedAmount(col)
+    );
   }
   return collectionsByCustomer;
 }
@@ -112,7 +122,10 @@ export function buildSingleCustomerFinancials(
   todayMs
 ) {
   const customerId = customer._id.toString();
-  const collectionAmount = (collections || []).reduce((sum, col) => sum + (col.amount || 0), 0);
+  const collectionAmount = (collections || []).reduce(
+    (sum, col) => sum + collectionAppliedAmount(col),
+    0
+  );
   const invoicesByCustomer = new Map([[customerId, invoices || []]]);
   const collectionsByCustomer = new Map([[customerId, collectionAmount]]);
   return buildCustomerFinancials([customer], invoicesByCustomer, collectionsByCustomer, todayMs)[0];

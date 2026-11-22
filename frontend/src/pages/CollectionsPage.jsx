@@ -10,6 +10,7 @@ import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 import { useAuth } from '../hooks/useAuth.jsx';
+import { collectionAppliedAmount } from '../utils/collectionAmount.js';
 
 export default function CollectionsPage() {
   const { user } = useAuth();
@@ -22,6 +23,7 @@ export default function CollectionsPage() {
   const [form, setForm] = useState({
     customerId: '',
     amount: '',
+    discount: '',
     paymentDate: new Date().toISOString().split('T')[0],
     paymentMethod: 'cash',
     notes: '',
@@ -73,6 +75,7 @@ export default function CollectionsPage() {
     setForm({
       customerId: '',
       amount: '',
+      discount: '',
       paymentDate: new Date().toISOString().split('T')[0],
       paymentMethod: 'cash',
       notes: '',
@@ -156,7 +159,32 @@ export default function CollectionsPage() {
     setFormError('');
 
     try {
-      const payload = { ...form, amount: parseFloat(form.amount) };
+      const amount = parseFloat(form.amount);
+      const discount = form.discount === '' || form.discount == null ? 0 : parseFloat(form.discount);
+      if (!Number.isFinite(amount) || amount < 0) {
+        setFormError('Enter a valid amount');
+        setFormLoading(false);
+        return;
+      }
+      if (!Number.isFinite(discount) || discount < 0) {
+        setFormError('Enter a valid discount');
+        setFormLoading(false);
+        return;
+      }
+      if (discount > amount) {
+        setFormError('Discount cannot be greater than amount');
+        setFormLoading(false);
+        return;
+      }
+      const payload = {
+        customerId: form.customerId,
+        amount,
+        discount,
+        paymentDate: form.paymentDate,
+        paymentMethod: form.paymentMethod,
+        notes: form.notes || '',
+        invoiceId: form.invoiceId?.trim() ? form.invoiceId.trim() : null
+      };
       if (editingId) {
         await api.put(`/collections/${editingId}`, payload);
       } else {
@@ -173,8 +201,11 @@ export default function CollectionsPage() {
       setCollections(collectionsRes.data || []);
       setCustomers(sortByName(customersData || []));
     } catch (err) {
-      setFormError(err.response?.data?.message || 'Failed to create collection');
-      console.error('Error creating collection:', err);
+      setFormError(
+        err.response?.data?.message ||
+          (editingId ? 'Failed to update collection' : 'Failed to create collection')
+      );
+      console.error('Error saving collection:', err);
     } finally {
       setFormLoading(false);
     }
@@ -184,6 +215,8 @@ export default function CollectionsPage() {
     setForm({
       customerId: collection.customerId?._id || collection.customerId || '',
       amount: String(collection.amount ?? ''),
+      discount:
+        collection.discount != null && collection.discount !== '' ? String(collection.discount) : '',
       paymentDate: collection.paymentDate
         ? new Date(collection.paymentDate).toISOString().split('T')[0]
         : new Date().toISOString().split('T')[0],
@@ -210,6 +243,8 @@ export default function CollectionsPage() {
     const printData = filteredCollections.map(c => ({
       'Customer': c.customerId?.name || 'Unknown',
       'Amount': c.amount || 0,
+      'Discount': c.discount || 0,
+      'Net Received': collectionAppliedAmount(c),
       'Payment Date': formatDate(c.paymentDate),
       'Payment Method': c.paymentMethod || 'cash',
       'Entered By': c.enteredBy?.username || 'Unknown',
@@ -222,6 +257,8 @@ export default function CollectionsPage() {
     const excelData = filteredCollections.map(c => ({
       'Customer': c.customerId?.name || 'Unknown',
       'Amount': c.amount || 0,
+      'Discount': c.discount || 0,
+      'Net Received': collectionAppliedAmount(c),
       'Payment Date': formatDate(c.paymentDate),
       'Payment Method': c.paymentMethod || 'cash',
       'Entered By': c.enteredBy?.username || 'Unknown',
@@ -245,10 +282,11 @@ export default function CollectionsPage() {
 
   // Calculate summary statistics
   const summary = collections.reduce((acc, c) => {
-    acc.totalAmount += c.amount || 0;
+    acc.totalAmount += collectionAppliedAmount(c);
+    acc.totalDiscount += Number(c.discount) || 0;
     acc.totalCount += 1;
     return acc;
-  }, { totalAmount: 0, totalCount: 0 });
+  }, { totalAmount: 0, totalDiscount: 0, totalCount: 0 });
 
   if (loading && collections.length === 0) {
     return (
@@ -343,9 +381,21 @@ export default function CollectionsPage() {
             padding: '1.5rem',
             boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
           }}>
-            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Collected</p>
+            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Net Collected</p>
             <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#86efac' }}>
               {currency(summary.totalAmount)}
+            </p>
+          </div>
+          <div style={{
+            background: 'radial-gradient(circle at 20% 20%, rgba(234, 179, 8, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
+            border: '1px solid rgba(226, 232, 240, 0.1)',
+            borderRadius: '12px',
+            padding: '1.5rem',
+            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.2)'
+          }}>
+            <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Discount</p>
+            <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#facc15' }}>
+              {currency(summary.totalDiscount)}
             </p>
           </div>
           <div style={{
@@ -677,6 +727,44 @@ export default function CollectionsPage() {
                 </div>
               </div>
               <div>
+                <label style={{
+                  display: 'block',
+                  marginBottom: '0.5rem',
+                  fontSize: '0.9rem',
+                  fontWeight: '600',
+                  color: '#cbd5e1'
+                }}>
+                  Discount
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.discount}
+                  onChange={(e) => setForm({ ...form, discount: e.target.value })}
+                  placeholder="0"
+                  style={{
+                    width: '100%',
+                    padding: '0.875rem 1rem',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(226, 232, 240, 0.12)',
+                    color: '#e2e8f0',
+                    fontSize: '0.95rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                />
+                <p style={{ margin: '0.4rem 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+                  Net applied:{' '}
+                  {currency(
+                    collectionAppliedAmount({
+                      amount: parseFloat(form.amount) || 0,
+                      discount: form.discount === '' ? 0 : parseFloat(form.discount) || 0
+                    })
+                  )}
+                </p>
+              </div>
+              <div>
                 <label style={{ 
                   display: 'block', 
                   marginBottom: '0.5rem',
@@ -906,6 +994,26 @@ export default function CollectionsPage() {
                       textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Payment Date</th>
+                    <th style={{
+                      padding: '0.75rem 1rem',
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)',
+                      textAlign: 'right',
+                      color: '#cbd5e1',
+                      fontWeight: '600',
+                      fontSize: '0.875rem',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em'
+                    }}>Discount</th>
+                    <th style={{
+                      padding: '0.75rem 1rem',
+                      borderBottom: '2px solid rgba(226, 232, 240, 0.12)',
+                      textAlign: 'right',
+                      color: '#cbd5e1',
+                      fontWeight: '600',
+                      fontSize: '0.875rem',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em'
+                    }}>Net</th>
                     <th style={{ 
                       padding: '0.75rem 1rem', 
                       borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
@@ -985,6 +1093,23 @@ export default function CollectionsPage() {
                         fontSize: '0.875rem'
                       }}>
                         {formatDate(c.paymentDate)}
+                      </td>
+                      <td style={{
+                        padding: '0.75rem 1rem',
+                        textAlign: 'right',
+                        fontFamily: 'monospace',
+                        color: '#facc15'
+                      }}>
+                        {currency(c.discount || 0)}
+                      </td>
+                      <td style={{
+                        padding: '0.75rem 1rem',
+                        textAlign: 'right',
+                        fontFamily: 'monospace',
+                        fontWeight: '700',
+                        color: '#86efac'
+                      }}>
+                        {currency(collectionAppliedAmount(c))}
                       </td>
                       <td style={{ 
                         padding: '0.75rem 1rem',

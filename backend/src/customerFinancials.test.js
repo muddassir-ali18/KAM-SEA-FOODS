@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildCustomerFinancials,
   buildSingleCustomerFinancials,
+  collectionAppliedAmount,
   getTodayMidnightMs,
   indexCollectionAmountsByCustomer,
   indexInvoicesByCustomer,
@@ -18,6 +19,13 @@ function customer(id, overrides = {}) {
 function inv(customerId, issuedAt, totals) {
   return { customerId, issuedAt, totals };
 }
+
+describe('collectionAppliedAmount', () => {
+  it('subtracts discount from amount', () => {
+    assert.equal(collectionAppliedAmount({ amount: 1000, discount: 150 }), 850);
+    assert.equal(collectionAppliedAmount({ amount: 100, discount: 200 }), 0);
+  });
+});
 
 describe('buildCustomerFinancials', () => {
   it('new customer with no invoices', () => {
