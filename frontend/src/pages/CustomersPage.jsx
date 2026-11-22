@@ -1,6 +1,30 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
 import { fetchCustomers, fetchInvoicesAggregated, invalidateCache } from '../api/resourceCache.js';
+
+function cellString(value) {
+  if (value == null) return '';
+  return String(value).trim();
+}
+
+function cellEmail(value) {
+  const s = cellString(value);
+  if (!s) return '';
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : '';
+}
+
+function cellNumber(value) {
+  if (value == null || value === '') return undefined;
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function rowField(row, ...keys) {
+  for (const key of keys) {
+    if (row[key] != null && row[key] !== '') return row[key];
+  }
+  return undefined;
+}
 import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
@@ -177,26 +201,60 @@ export default function CustomersPage() {
       const data = await readExcelFile(file);
       let success = 0;
       let errors = 0;
-      
+      let skipped = 0;
+      let lastError = '';
+
       for (const row of data) {
+        const name = cellString(rowField(row, 'Name', 'name'));
+        if (name.length < 2) {
+          skipped += 1;
+          continue;
+        }
+
+        const payload = {
+          name,
+          contacts: {
+            email: cellEmail(rowField(row, 'Email', 'email')),
+            phone: cellString(rowField(row, 'Phone', 'phone'))
+          },
+          billingAddress: cellString(rowField(row, 'Billing Address', 'billingAddress')),
+          notes: cellString(rowField(row, 'Notes', 'notes'))
+        };
+
+        const manualPreviousBalance = cellNumber(
+          rowField(row, 'Previous Balance', 'previousBalance')
+        );
+        const manualTodaysPurchase = cellNumber(
+          rowField(row, "Today's Purchase", 'Todays Purchase', 'manualTodaysPurchase')
+        );
+        const manualTotal = cellNumber(rowField(row, 'Total', 'manualTotal'));
+        const manualReceivedAmount = cellNumber(
+          rowField(row, 'Received Amount', 'manualReceivedAmount')
+        );
+        const manualBalance = cellNumber(rowField(row, 'Balance', 'manualBalance'));
+
+        if (manualPreviousBalance != null) payload.manualPreviousBalance = manualPreviousBalance;
+        if (manualTodaysPurchase != null) payload.manualTodaysPurchase = manualTodaysPurchase;
+        if (manualTotal != null) payload.manualTotal = manualTotal;
+        if (manualReceivedAmount != null) payload.manualReceivedAmount = manualReceivedAmount;
+        if (manualBalance != null) payload.manualBalance = manualBalance;
+
         try {
-          await api.post('/customers', {
-            name: row.Name || row.name || '',
-            contacts: {
-              email: row.Email || row.email || '',
-              phone: row.Phone || row.phone || ''
-            },
-            billingAddress: row['Billing Address'] || row.billingAddress || '',
-            notes: row['Notes'] || row.notes || ''
-          });
+          await api.post('/customers', payload);
           success++;
         } catch (err) {
           errors++;
+          lastError = err.response?.data?.message || err.message;
           console.error('Failed to import row:', row, err);
         }
       }
-      
-      alert(`Import complete: ${success} added, ${errors} failed`);
+
+      invalidateCache('customers', 'customers-lite');
+
+      const parts = [`${success} added`];
+      if (errors) parts.push(`${errors} failed${lastError ? ` (e.g. ${lastError})` : ''}`);
+      if (skipped) parts.push(`${skipped} blank rows skipped`);
+      alert(`Import complete: ${parts.join(', ')}`);
       load();
     } catch (err) {
       alert('Import failed: ' + err.message);

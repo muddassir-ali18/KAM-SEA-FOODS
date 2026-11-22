@@ -25,7 +25,13 @@ const schema = Joi.object({
   name: Joi.string().min(2).required(),
   contacts: Joi.object({
     email: Joi.string().email().allow('', null),
-    phone: Joi.string().allow('', null)
+    phone: Joi.alternatives()
+      .try(Joi.string(), Joi.number())
+      .allow('', null)
+      .custom((value) => {
+        if (value == null || value === '') return '';
+        return String(value).trim();
+      })
   }).optional(),
   billingAddress: Joi.string().allow('', null),
   notes: Joi.string().allow('', null),
