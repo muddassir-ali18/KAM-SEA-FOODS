@@ -44,13 +44,14 @@ a {
 
 .sidebar-brand {
   margin: 0 0 1.25rem 0;
-  padding: 0.65rem 0.85rem;
-  background: #ffffff;
+  padding: 0.5rem 0.35rem;
+  background: #000000;
   border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(226, 232, 240, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .sidebar-brand__logo {

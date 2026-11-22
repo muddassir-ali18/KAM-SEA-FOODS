@@ -105,9 +105,10 @@ export default function LoginPage() {
               margin: '0 auto 1rem',
               padding: '0.75rem 1rem',
               maxWidth: 280,
-              background: '#fff',
+              background: '#000',
               borderRadius: 12,
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)'
+              border: '1px solid rgba(226, 232, 240, 0.1)',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)'
             }}
           >
             <img
