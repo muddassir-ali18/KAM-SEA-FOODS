@@ -256,14 +256,25 @@ export default function CustomersPage() {
         return;
       }
 
+      const IMPORT_BATCH = 25;
+
+      const postImportBatch = async (batch) => {
+        const res = await api.post('/customers/import', { customers: batch });
+        return res.data;
+      };
+
       try {
-        const res = await api.post('/customers/import', { customers });
-        success = res.data?.created ?? 0;
-        errors = res.data?.failed ?? 0;
-        const firstFail = res.data?.failures?.[0];
-        if (firstFail) lastError = firstFail.message;
+        for (let i = 0; i < customers.length; i += IMPORT_BATCH) {
+          const batch = customers.slice(i, i + IMPORT_BATCH);
+          const result = await postImportBatch(batch);
+          success += result?.created ?? 0;
+          errors += result?.failed ?? 0;
+          const firstFail = result?.failures?.[0];
+          if (firstFail) lastError = firstFail.message;
+        }
       } catch (err) {
-        if (err.response?.status === 404 || err.response?.status === 405) {
+        const status = err.response?.status;
+        if (status === 404 || status === 405) {
           for (const payload of customers) {
             try {
               await api.post('/customers', payload);
@@ -273,6 +284,11 @@ export default function CustomersPage() {
               lastError = rowErr.response?.data?.message || rowErr.message;
             }
           }
+        } else if (status === 504 || err.code === 'ECONNABORTED' || err.message?.includes('504')) {
+          alert(
+            'Import timed out (504). Wait for the server to wake up, then import again in smaller files or retry — large imports are sent in batches of 25.'
+          );
+          throw err;
         } else {
           throw err;
         }

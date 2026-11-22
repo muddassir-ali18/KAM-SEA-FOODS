@@ -179,23 +179,42 @@ router.post('/import', async (req, res) => {
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: 'customers array is required' });
     }
-    if (items.length > 500) {
-      return res.status(400).json({ message: 'Maximum 500 customers per import' });
+    if (items.length > 100) {
+      return res.status(400).json({ message: 'Maximum 100 customers per request; send multiple batches' });
     }
 
-    let created = 0;
     const failures = [];
+    const toInsert = [];
     for (let i = 0; i < items.length; i++) {
       const { error, value } = schema.validate(items[i]);
       if (error) {
         failures.push({ index: i, name: items[i]?.name, message: error.message });
         continue;
       }
+      toInsert.push(value);
+    }
+
+    let created = 0;
+    if (toInsert.length) {
       try {
-        await Customer.create(value);
-        created += 1;
+        const docs = await Customer.insertMany(toInsert, { ordered: false });
+        created = docs.length;
       } catch (err) {
-        failures.push({ index: i, name: items[i]?.name, message: err.message });
+        if (err.insertedDocs?.length) {
+          created = err.insertedDocs.length;
+        }
+        if (err.writeErrors?.length) {
+          for (const we of err.writeErrors) {
+            const idx = we.index;
+            failures.push({
+              index: idx,
+              name: toInsert[idx]?.name,
+              message: we.errmsg || we.message || 'Insert failed'
+            });
+          }
+        } else if (!created) {
+          throw err;
+        }
       }
     }
 
