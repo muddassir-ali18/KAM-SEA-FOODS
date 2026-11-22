@@ -100,18 +100,25 @@ export default function LoginPage() {
         boxShadow: '0 25px 50px rgba(0, 0, 0, 0.3)'
       }}>
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <h1 style={{ 
-            margin: 0, 
-            fontSize: '2.5rem', 
-            fontWeight: '800', 
-            background: 'linear-gradient(90deg, #e2e8f0, #cbd5e1)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            backgroundClip: 'text',
-            marginBottom: '0.5rem'
-          }}>
-            KAM SEA FOODS
-          </h1>
+          <div
+            style={{
+              margin: '0 auto 1rem',
+              padding: '0.75rem 1rem',
+              maxWidth: 280,
+              background: '#fff',
+              borderRadius: 12,
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)'
+            }}
+          >
+            <img
+              src="/kam-logo.png"
+              alt="KAM Sea Foods"
+              style={{ width: '100%', height: 'auto', display: 'block' }}
+              width={240}
+              height={96}
+              decoding="async"
+            />
+          </div>
           <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem' }}>Billing Software</p>
         </div>
 

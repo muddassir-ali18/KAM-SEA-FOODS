@@ -42,6 +42,25 @@ a {
   z-index: 1000;
 }
 
+.sidebar-brand {
+  margin: 0 0 1.25rem 0;
+  padding: 0.65rem 0.85rem;
+  background: #ffffff;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.sidebar-brand__logo {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  object-fit: contain;
+}
+
 .sidebar h2 {
   margin: 0 0 1.5rem 0;
   letter-spacing: 0.06em;

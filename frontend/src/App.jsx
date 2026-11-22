@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage.jsx';
 import { RouteLoadingFallback } from './components/LoadingSkeletons.jsx';
+import SidebarBrand from './components/SidebarBrand.jsx';
 import { AuthProvider, useAuth } from './hooks/useAuth.jsx';
+import VoiceAssistantMount, { VoiceSidebarButton } from './voice/VoiceAssistantMount.jsx';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
 const AccountantDashboardPage = lazy(() => import('./pages/AccountantDashboardPage.jsx'));
@@ -108,9 +110,10 @@ export default function App() {
 function AdminLayout() {
   const { logout, user } = useAuth();
   return (
+    <VoiceAssistantMount>
     <div className="layout">
       <aside className="sidebar">
-        <h2>KAM SEA FOODS</h2>
+        <SidebarBrand />
         <div style={{ 
           padding: '0.75rem', 
           marginBottom: '1rem',
@@ -180,6 +183,7 @@ function AdminLayout() {
           }}>
             {user?.username || user?.email}
           </div>
+          <VoiceSidebarButton />
           <button className="btn secondary" onClick={logout} style={{ width: '100%' }}>
             Logout
           </button>
@@ -213,15 +217,17 @@ function AdminLayout() {
         </Suspense>
       </main>
     </div>
+    </VoiceAssistantMount>
   );
 }
 
 function AccountantLayout() {
   const { logout, user } = useAuth();
   return (
+    <VoiceAssistantMount>
     <div className="layout">
       <aside className="sidebar">
-        <h2>KAM SEA FOODS</h2>
+        <SidebarBrand />
         <div style={{ 
           padding: '0.75rem', 
           marginBottom: '1rem',
@@ -285,6 +291,7 @@ function AccountantLayout() {
           }}>
             {user?.username || user?.email}
           </div>
+          <VoiceSidebarButton />
           <button className="btn secondary" onClick={logout} style={{ width: '100%' }}>
             Logout
           </button>
@@ -314,15 +321,17 @@ function AccountantLayout() {
         </Suspense>
       </main>
     </div>
+    </VoiceAssistantMount>
   );
 }
 
 function StaffLayout() {
   const { logout, user } = useAuth();
   return (
+    <VoiceAssistantMount>
     <div className="layout">
       <aside className="sidebar">
-        <h2>KAM SEA FOODS</h2>
+        <SidebarBrand />
         <div style={{ 
           padding: '0.75rem', 
           marginBottom: '1rem',
@@ -350,6 +359,7 @@ function StaffLayout() {
           }}>
             {user?.username || user?.email}
           </div>
+          <VoiceSidebarButton />
           <button className="btn secondary" onClick={logout} style={{ width: '100%' }}>
             Logout
           </button>
@@ -363,6 +373,7 @@ function StaffLayout() {
         </Suspense>
       </main>
     </div>
+    </VoiceAssistantMount>
   );
 }
 
