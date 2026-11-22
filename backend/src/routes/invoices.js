@@ -46,7 +46,8 @@ const itemSchema = Joi.object({
   qty: Joi.number().min(0).allow(null, '').optional(), // Made optional - if not provided, bill goes to pending
   price: Joi.number().positive().required(),
   purchaseId: Joi.string().allow(null, ''), // Link to original purchase (2.2)
-  stockId: Joi.string().allow(null, '') // Link to stock if sold from stock (4.1)
+  stockId: Joi.string().allow(null, ''), // Link to stock if sold from stock (4.1)
+  supplierName: Joi.string().allow('', null).optional().trim() // Stock match fallback (POS)
 });
 
 const invoiceSchema = Joi.object({

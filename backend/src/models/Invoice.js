@@ -7,7 +7,8 @@ const itemSchema = new mongoose.Schema(
     qty: { type: Number, required: true },
     price: { type: Number, required: true },
     purchaseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Purchase', default: null }, // Link to original purchase
-    stockId: { type: mongoose.Schema.Types.ObjectId, ref: 'Stock', default: null } // Link to stock if sold from stock
+    stockId: { type: mongoose.Schema.Types.ObjectId, ref: 'Stock', default: null }, // Link to stock if sold from stock
+    supplierName: { type: String, default: '' } // Optional; helps stock restore when stockId missing
   },
   { _id: false }
 );
