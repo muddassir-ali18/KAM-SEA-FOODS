@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { invalidateInvoiceCaches } from '../api/resourceCache.js';
+import InvoiceTablePagination from '../components/InvoiceTablePagination.jsx';
+import { TableSkeleton } from '../components/LoadingSkeletons.jsx';
+import { useServerInvoiceList } from '../hooks/useServerInvoiceList.js';
 
 export default function AccountantInvoicePage() {
   const navigate = useNavigate();
@@ -28,10 +32,22 @@ export default function AccountantInvoicePage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [invoices, setInvoices] = useState([]);
-  const [listLoading, setListLoading] = useState(true);
-  const [editingId, setEditingId] = useState(null);
+  const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
+  const pageSize = 50;
+  const listBaseQuery = useMemo(() => ({ customerType: 'credit' }), []);
+  const {
+    invoices: pagedInvoices,
+    meta: listMeta,
+    loading: listLoading,
+    reload: reloadList
+  } = useServerInvoiceList({
+    baseQuery: listBaseQuery,
+    page,
+    limit: pageSize,
+    searchTerm
+  });
+  const [editingId, setEditingId] = useState(null);
 
   const currency = (amount = 0) => {
     return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
@@ -54,23 +70,9 @@ export default function AccountantInvoicePage() {
     setSuccess('');
   };
 
-  const loadInvoices = async () => {
-    try {
-      setListLoading(true);
-      const res = await api.get('/invoices');
-      const salesEntries = (res.data || []).filter((inv) => inv.customerId);
-      setInvoices(salesEntries);
-    } catch (err) {
-      if (err.response?.status === 401) return;
-      console.error('Error loading sales entries:', err);
-    } finally {
-      setListLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadInvoices();
-  }, []);
+    setPage(1);
+  }, [searchTerm]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -250,7 +252,8 @@ export default function AccountantInvoicePage() {
       }
 
       resetForm();
-      await loadInvoices();
+      invalidateInvoiceCaches();
+      await reloadList();
     } catch (err) {
       setError(err.response?.data?.message || (editingId ? 'Failed to update invoice' : 'Failed to create invoice'));
       setLoading(false);
@@ -302,22 +305,13 @@ export default function AccountantInvoicePage() {
     try {
       await api.delete(`/invoices/${invoiceId}`);
       if (editingId === invoiceId) resetForm();
-      await loadInvoices();
+      invalidateInvoiceCaches();
+      await reloadList();
       setSuccess('Invoice deleted successfully.');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to delete invoice');
     }
   };
-
-  const filteredInvoices = invoices.filter((inv) => {
-    if (!searchTerm) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      (inv.billNumber || '').toLowerCase().includes(term) ||
-      (inv.customerId?.name || '').toLowerCase().includes(term) ||
-      inv._id.toLowerCase().includes(term)
-    );
-  });
 
   if (pageLoading) {
     return (
@@ -855,8 +849,8 @@ export default function AccountantInvoicePage() {
           />
         </div>
         {listLoading ? (
-          <p style={{ color: '#94a3b8', margin: 0 }}>Loading sales entries...</p>
-        ) : filteredInvoices.length === 0 ? (
+          <TableSkeleton rows={6} />
+        ) : (listMeta?.total ?? 0) === 0 ? (
           <p style={{ color: '#94a3b8', margin: 0 }}>No sales entries found.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
@@ -872,7 +866,7 @@ export default function AccountantInvoicePage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredInvoices.map((inv) => (
+                {pagedInvoices.map((inv) => (
                   <tr key={inv._id}>
                     <td>{inv.billNumber || `#${inv._id.slice(-6)}`}</td>
                     <td>{inv.customerId?.name || '—'}</td>
@@ -900,6 +894,7 @@ export default function AccountantInvoicePage() {
             </table>
           </div>
         )}
+        {!listLoading && <InvoiceTablePagination meta={listMeta} onPageChange={setPage} />}
       </div>
     </div>
   );

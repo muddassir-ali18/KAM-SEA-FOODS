@@ -1,8 +1,18 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { fetchProducts, fetchStocks, invalidateCache } from '../api/resourceCache.js';
+import {
+  fetchInvoicesFiltered,
+  fetchProducts,
+  fetchStocks,
+  invalidateCache,
+  invalidateInvoiceCaches
+} from '../api/resourceCache.js';
+import InvoiceTablePagination from '../components/InvoiceTablePagination.jsx';
+import { TableSkeleton } from '../components/LoadingSkeletons.jsx';
+import { useServerInvoiceList } from '../hooks/useServerInvoiceList.js';
 import { productSupplierLabel, stockProductId } from '../utils/productStockLabel.js';
+import { isIssuedBeforeBusinessDay, isIssuedOnBusinessDay } from '../utils/businessTimezone.js';
 import { compareByName } from '../utils/sortByName.js';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
@@ -13,9 +23,26 @@ export default function CashSalesPage() {
   const isAccountant = location.pathname.includes('/accountant');
   const invoiceDetailPath = (id) => (isAccountant ? `/accountant/invoices/${id}` : `/invoices/${id}`);
 
-  const [invoices, setInvoices] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const listBaseQuery = useMemo(
+    () => ({ customerType: 'cash', includeTodayTotals: '1' }),
+    []
+  );
+  const {
+    invoices: pagedInvoices,
+    meta: listMeta,
+    totals,
+    todayTotals,
+    loading,
+    reload
+  } = useServerInvoiceList({
+    baseQuery: listBaseQuery,
+    page,
+    limit: pageSize,
+    searchTerm
+  });
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [products, setProducts] = useState([]);
   const [stocks, setStocks] = useState([]);
@@ -41,27 +68,9 @@ export default function CashSalesPage() {
     return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
   };
 
-  const loadInvoices = async () => {
-    try {
-      setLoading(true);
-      // Load cash sales - invoices without customer (customerId is null)
-      const res = await api.get('/invoices');
-      const allInvoices = res.data || [];
-      const cashInvoices = allInvoices.filter(inv => 
-        !inv.customerId || inv.customerId === null
-      );
-      setInvoices(cashInvoices);
-    } catch (err) {
-      if (err.response?.status === 401) return;
-      console.error('Error loading invoices:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadInvoices();
-  }, []);
+    setPage(1);
+  }, [searchTerm]);
 
   // Load products and stocks when modal opens
   useEffect(() => {
@@ -161,10 +170,11 @@ export default function CashSalesPage() {
         });
       }
 
-      invalidateCache('stocks', 'invoices');
+      invalidateCache('stocks');
+      invalidateInvoiceCaches();
       resetInvoiceForm();
       setShowInvoiceModal(false);
-      await loadInvoices();
+      await reload();
     } catch (err) {
       setFormError(err.response?.data?.message || (editingId ? 'Failed to update cash sale' : 'Failed to create cash sale'));
     } finally {
@@ -207,7 +217,8 @@ export default function CashSalesPage() {
         resetInvoiceForm();
         setShowInvoiceModal(false);
       }
-      await loadInvoices();
+      invalidateInvoiceCaches();
+      await reload();
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to delete cash sale');
     }
@@ -227,8 +238,20 @@ export default function CashSalesPage() {
     </div>
   );
 
-  const handlePrintPreview = () => {
-    const printData = invoices.map(inv => ({
+  const loadCashForExport = async () => {
+    const result = await fetchInvoicesFiltered({
+      ...listBaseQuery,
+      page: 1,
+      limit: 500,
+      search: searchTerm.trim() || undefined,
+      includeTodayTotals: undefined
+    });
+    return result.data;
+  };
+
+  const handlePrintPreview = async () => {
+    const exportRows = await loadCashForExport();
+    const printData = exportRows.map(inv => ({
       'Bill Number': inv.billNumber || '-',
       'Date': new Date(inv.issuedAt).toLocaleDateString(),
       'Total': inv.totals?.total || 0,
@@ -238,7 +261,8 @@ export default function CashSalesPage() {
   };
 
   const handleExport = async () => {
-    const excelData = invoices.map(inv => ({
+    const exportRows = await loadCashForExport();
+    const excelData = exportRows.map(inv => ({
       'Bill Number': inv.billNumber || '-',
       'Date': new Date(inv.issuedAt).toLocaleDateString(),
       'Total': inv.totals?.total || 0,
@@ -307,69 +331,26 @@ export default function CashSalesPage() {
     else setItems((prev) => [...prev, line]);
   };
 
-  // Separate today's cash sales and old cash sales
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayEnd = new Date(today);
-  todayEnd.setHours(23, 59, 59, 999);
+  const businessDayRef = new Date();
 
-  const todaysInvoices = invoices.filter(inv => {
-    const invDate = new Date(inv.issuedAt);
-    invDate.setHours(0, 0, 0, 0);
-    return invDate.getTime() === today.getTime();
-  });
+  const todaysSummary = {
+    totalRevenue: todayTotals?.revenue ?? 0,
+    totalCollected: todayTotals?.paid ?? 0
+  };
+  const summary = {
+    totalRevenue: totals?.revenue ?? 0,
+    totalCollected: totals?.paid ?? 0
+  };
+  const statsLoading = loading && !totals;
 
-  const oldInvoices = invoices.filter(inv => {
-    const invDate = new Date(inv.issuedAt);
-    invDate.setHours(0, 0, 0, 0);
-    return invDate.getTime() < today.getTime();
-  });
-
-  // Calculate summary statistics
-  const todaysSummary = todaysInvoices.reduce((acc, inv) => {
-    acc.totalRevenue += inv.totals?.total || 0;
-    acc.totalCollected += inv.totals?.paid || 0;
-    return acc;
-  }, { totalRevenue: 0, totalCollected: 0 });
-
-  const summary = invoices.reduce((acc, inv) => {
-    acc.totalRevenue += inv.totals?.total || 0;
-    acc.totalCollected += inv.totals?.paid || 0;
-    return acc;
-  }, { totalRevenue: 0, totalCollected: 0 });
-
-  const filteredTodaysInvoices = todaysInvoices.filter(inv => {
-    const matchesSearch = !searchTerm || 
-      (inv.billNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      inv._id.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
-  });
-
-  const filteredOldInvoices = oldInvoices.filter(inv => {
-    const matchesSearch = !searchTerm || 
-      (inv.billNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      inv._id.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
-  });
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ 
-            width: '50px', 
-            height: '50px', 
-            border: '4px solid rgba(34, 211, 238, 0.2)', 
-            borderTop: '4px solid #22d3ee', 
-            borderRadius: '50%', 
-            animation: 'spin 1s linear infinite',
-            margin: '0 auto 1rem'
-          }}></div>
-          <p style={{ color: '#94a3b8', margin: 0 }}>Loading cash sales...</p>
-        </div>
-      </div>
-    );
-  }
+  const pageTodays = pagedInvoices.filter((inv) =>
+    isIssuedOnBusinessDay(inv.issuedAt, businessDayRef)
+  );
+  const pageOld = pagedInvoices.filter((inv) =>
+    isIssuedBeforeBusinessDay(inv.issuedAt, businessDayRef)
+  );
+  const filteredTodaysInvoices = pageTodays;
+  const filteredOldInvoices = pageOld;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -484,7 +465,7 @@ export default function CashSalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Revenue</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-                {currency(todaysSummary.totalRevenue)}
+                {statsLoading ? '—' : currency(todaysSummary.totalRevenue)}
               </p>
             </div>
             <div style={{
@@ -496,7 +477,7 @@ export default function CashSalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Collected</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#86efac' }}>
-                {currency(todaysSummary.totalCollected)}
+                {statsLoading ? '—' : currency(todaysSummary.totalCollected)}
               </p>
             </div>
             <div style={{
@@ -508,7 +489,7 @@ export default function CashSalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Bills</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#60a5fa' }}>
-                {todaysInvoices.length}
+                {statsLoading ? '—' : (todayTotals?.count ?? 0)}
               </p>
             </div>
           </div>
@@ -549,7 +530,7 @@ export default function CashSalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Revenue</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-                {currency(summary.totalRevenue)}
+                {statsLoading ? '—' : currency(summary.totalRevenue)}
               </p>
             </div>
             <div style={{
@@ -561,7 +542,7 @@ export default function CashSalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Collected</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#86efac' }}>
-                {currency(summary.totalCollected)}
+                {statsLoading ? '—' : currency(summary.totalCollected)}
               </p>
             </div>
             <div style={{
@@ -573,7 +554,7 @@ export default function CashSalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Bills</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#60a5fa' }}>
-                {invoices.length}
+                {statsLoading ? '—' : (listMeta?.total ?? 0)}
               </p>
             </div>
           </div>
@@ -769,6 +750,8 @@ export default function CashSalesPage() {
           </div>
         </div>
       )}
+
+      <InvoiceTablePagination meta={listMeta} onPageChange={setPage} disabled={loading} />
 
       {/* POS Interface - Full Screen */}
       {showInvoiceModal && (

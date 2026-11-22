@@ -7,6 +7,19 @@ import {
   buildInvoiceTotals,
   getCustomerPreviousBalanceBeforeInvoice
 } from '../utils/invoiceFinancials.js';
+import {
+  buildPaginationMeta,
+  enrichInvoiceListDocuments,
+  parseInvoiceListQuery
+} from '../utils/invoiceListEnrichment.js';
+import {
+  aggregateInvoiceTotals,
+  aggregateInvoiceTotalsWithToday,
+  buildInvoiceListContext,
+  fetchInvoiceListPage,
+  parseInvoiceListRequest,
+  resolveCustomerIdsForSearch
+} from '../utils/invoiceListQuery.js';
 
 const router = express.Router();
 
@@ -48,121 +61,96 @@ const invoiceUpdateSchema = Joi.object({
   finalizedAt: Joi.date().allow(null).optional()
 });
 
-router.get('/', async (req, res) => {
-  const limit = req.query.limit ? parseInt(req.query.limit, 10) : null;
-  const query = Invoice.find()
+function buildInvoiceListQuery(filter, sort) {
+  return Invoice.find(filter)
     .populate('customerId', 'name')
     .populate('createdBy', 'username role')
-    .sort({ createdAt: -1, issuedAt: -1 }); // Sort by newest first
-  
-  if (limit && limit > 0) {
-    query.limit(limit);
-  }
-  
-  const invoices = await query.lean();
-  
-  // Populate productId in items efficiently
-  const Product = (await import('../models/Product.js')).default;
-  const productIds = new Set();
-  
-  // Collect all product IDs
-  invoices.forEach(invoice => {
-    if (invoice.items && invoice.items.length > 0) {
-      invoice.items.forEach(item => {
-        if (item.productId && typeof item.productId === 'string') {
-          productIds.add(item.productId);
-        }
-      });
+    .sort(sort);
+}
+
+router.get('/', async (req, res) => {
+  try {
+    const parsed = parseInvoiceListRequest(req.query);
+    if (!parsed.ok) {
+      return res.status(400).json({ message: 'Invalid query', errors: parsed.errors });
     }
-  });
-  
-  // Fetch all products at once
-  const products = await Product.find({ _id: { $in: Array.from(productIds) } }).lean();
-  const productMap = new Map(products.map(p => [p._id.toString(), p]));
-  
-  // Populate productId in items
-  invoices.forEach(invoice => {
-    if (invoice.items && invoice.items.length > 0) {
-      invoice.items.forEach(item => {
-        if (item.productId && typeof item.productId === 'string') {
-          const product = productMap.get(item.productId);
-          if (product) {
-            item.productId = product;
-          }
-        }
-      });
-    }
-  });
-  
-  // Calculate previous balance for each customer
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  // Get unique customer IDs from invoices
-  const customerIds = [...new Set(
-    invoices
-      .map(inv => {
-        if (inv.customerId?._id) return inv.customerId._id.toString();
-        if (typeof inv.customerId === 'string') return inv.customerId;
-        return null;
-      })
-      .filter(Boolean)
-  )];
-  
-  if (customerIds.length > 0) {
-    // Get all invoices for these customers
-    const allInvoices = await Invoice.find({ customerId: { $in: customerIds } }).lean();
-    
-    // Get customer data to check for manualPreviousBalance
+    const request = parsed.value;
+    const Product = (await import('../models/Product.js')).default;
     const Customer = (await import('../models/Customer.js')).default;
-    const customers = await Customer.find({ _id: { $in: customerIds } }).lean();
-    const customerMap = new Map(customers.map(c => [c._id.toString(), c]));
-    
-    // Calculate previous balance for each customer
-    const customerPreviousBalances = new Map();
-    customerIds.forEach(customerId => {
-      const customer = customerMap.get(customerId);
-      const customerInvoices = allInvoices.filter(inv => {
-        const invCustomerId = inv.customerId?._id?.toString() || inv.customerId?.toString() || inv.customerId;
-        return invCustomerId === customerId || invCustomerId?.toString() === customerId;
-      });
-      
-      // Previous Balance: Sum of invoice balances from before today
-      const previousInvoices = customerInvoices.filter(
-        inv => {
-          const invDate = new Date(inv.issuedAt);
-          invDate.setHours(0, 0, 0, 0);
-          return invDate < today;
-        }
-      );
-      const calculatedPreviousBalance = previousInvoices.reduce(
-        (sum, inv) => sum + (inv.totals?.balance || 0),
-        0
-      );
-      
-      // Use manualPreviousBalance if set, otherwise use calculated value
-      const previousBalance = customer && (customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined)
-        ? customer.manualPreviousBalance
-        : calculatedPreviousBalance;
-      
-      customerPreviousBalances.set(customerId, previousBalance);
+    const enrichModels = { Product, Customer, Invoice };
+
+    const customerIdsForSearch = request.search
+      ? await resolveCustomerIdsForSearch(request.search, Customer)
+      : [];
+
+    const { filter, sort, recentAggregate } = buildInvoiceListContext(request, {
+      customerIdsForSearch
     });
-    
-    // Add previous balance to each invoice's customer
-    invoices.forEach(invoice => {
-      if (invoice.customerId) {
-        const customerId = invoice.customerId._id?.toString() || invoice.customerId.toString() || invoice.customerId;
-        const previousBalance = customerPreviousBalances.get(customerId) || 0;
-        if (invoice.customerId._id) {
-          invoice.customerId.previousBalance = previousBalance;
-        } else {
-          invoice.customerId = { ...invoice.customerId, previousBalance };
-        }
+
+    if (request.paginated) {
+      const jobs = [
+        Invoice.countDocuments(filter),
+        fetchInvoiceListPage(Invoice, {
+          filter,
+          sort,
+          skip: request.skip,
+          limit: request.limit,
+          recentAggregate
+        })
+      ];
+      if (request.includeTodayTotals) {
+        jobs.push(aggregateInvoiceTotalsWithToday(Invoice, filter));
+      } else if (request.includeTotals) {
+        jobs.push(aggregateInvoiceTotals(Invoice, filter));
       }
-    });
+
+      const results = await Promise.all(jobs);
+      const total = results[0];
+      const invoices = results[1];
+      await enrichInvoiceListDocuments(invoices, enrichModels);
+
+      const pagination = buildPaginationMeta({
+        page: request.page,
+        limit: request.limit,
+        total
+      });
+
+      const payload = {
+        data: invoices,
+        ...pagination
+      };
+      if (request.includeTodayTotals) {
+        payload.totals = results[2].all;
+        payload.todayTotals = results[2].today;
+      } else if (request.includeTotals) {
+        payload.totals = results[2];
+      }
+      return res.json(payload);
+    }
+
+    let invoices;
+    if (request.legacyLimit && recentAggregate) {
+      invoices = await fetchInvoiceListPage(Invoice, {
+        filter,
+        sort,
+        skip: 0,
+        limit: request.legacyLimit,
+        recentAggregate: true
+      });
+    } else {
+      const mongoQuery = buildInvoiceListQuery(filter, sort);
+      if (request.legacyLimit) {
+        mongoQuery.limit(request.legacyLimit);
+      }
+      invoices = await mongoQuery.lean();
+    }
+    await enrichInvoiceListDocuments(invoices, enrichModels);
+
+    res.json(invoices);
+  } catch (error) {
+    console.error('Error listing invoices:', error);
+    res.status(500).json({ message: 'Error fetching invoices' });
   }
-  
-  res.json(invoices);
 });
 
 router.get('/:id', async (req, res) => {

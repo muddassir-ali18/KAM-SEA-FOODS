@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { buildInvoiceTotals } from './utils/invoiceFinancials.js';
+import {
+  buildInvoiceTotals,
+  computePreviousBalanceAtIssue,
+  outstandingFromStoredTotals,
+  selectPreviousInvoicesBeforeIssue
+} from './utils/invoiceFinancials.js';
 
 describe('buildInvoiceTotals', () => {
   it('rounds to nearest 0/5 rupee pattern', () => {
@@ -21,6 +26,11 @@ describe('buildInvoiceTotals', () => {
     }
   });
 
+  it('outstandingFromStoredTotals prefers grandTotal minus paid', () => {
+    assert.equal(outstandingFromStoredTotals({ grandTotal: 100, paid: 10, balance: 5 }), 90);
+    assert.equal(outstandingFromStoredTotals({ balance: 12 }), 12);
+  });
+
   it('applies previous balance after bill round-off', () => {
     const totals = buildInvoiceTotals({
       items: [{ qty: 1, price: 223 }],
@@ -31,5 +41,57 @@ describe('buildInvoiceTotals', () => {
     assert.equal(totals.billAmount, 220);
     assert.equal(totals.grandTotal, 320);
     assert.equal(totals.totalBalance, 270);
+  });
+});
+
+describe('getCustomerPreviousBalanceBeforeInvoice logic', () => {
+  const mk = (id, issuedAt, totals) => ({
+    _id: id,
+    issuedAt,
+    totals
+  });
+
+  it('first invoice uses manualPreviousBalance', () => {
+    const all = [mk('i1', '2026-03-15', { balance: 0 })];
+    const prev = selectPreviousInvoicesBeforeIssue(all, '2026-03-15', 'i1');
+    const amount = computePreviousBalanceAtIssue(prev, { manualPreviousBalance: 500 });
+    assert.equal(amount, 500);
+  });
+
+  it('multiple prior invoices sum outstanding', () => {
+    const all = [
+      mk('i1', '2026-03-01', { grandTotal: 200, paid: 50, balance: 150 }),
+      mk('i2', '2026-03-10', { balance: 30 })
+    ];
+    const prev = selectPreviousInvoicesBeforeIssue(all, '2026-03-15', null);
+    const amount = computePreviousBalanceAtIssue(prev, {});
+    assert.equal(amount, 150 + 30);
+  });
+
+  it('excludes current invoice when editing', () => {
+    const all = [
+      mk('i1', '2026-03-01', { balance: 40 }),
+      mk('i2', '2026-03-12', { balance: 20 })
+    ];
+    const prev = selectPreviousInvoicesBeforeIssue(all, '2026-03-12', 'i2');
+    assert.equal(prev.length, 1);
+    assert.equal(computePreviousBalanceAtIssue(prev, {}), 40);
+  });
+
+  it('ignores manual balance when prior invoices exist', () => {
+    const all = [mk('i1', '2026-03-01', { balance: 75 })];
+    const prev = selectPreviousInvoicesBeforeIssue(all, '2026-03-20', null);
+    const amount = computePreviousBalanceAtIssue(prev, { manualPreviousBalance: 999 });
+    assert.equal(amount, 75);
+  });
+
+  it('two prior invoices on same calendar day both count before a later issue date', () => {
+    const all = [
+      mk('i1', '2026-03-10T08:00:00Z', { balance: 10 }),
+      mk('i2', '2026-03-10T20:00:00Z', { balance: 20 })
+    ];
+    const prev = selectPreviousInvoicesBeforeIssue(all, '2026-03-15', null);
+    assert.equal(prev.length, 2);
+    assert.equal(computePreviousBalanceAtIssue(prev, {}), 30);
   });
 });

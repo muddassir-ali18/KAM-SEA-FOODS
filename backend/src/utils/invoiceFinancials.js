@@ -58,6 +58,48 @@ export function outstandingFromStoredTotals(totals = {}) {
 }
 
 /**
+ * Invoices strictly before issue date (midnight), optionally excluding one id.
+ */
+export function selectPreviousInvoicesBeforeIssue(
+  allInvoices,
+  issuedAt,
+  excludeInvoiceId = null
+) {
+  const dayStart = new Date(issuedAt || Date.now());
+  dayStart.setHours(0, 0, 0, 0);
+
+  return (allInvoices || []).filter((inv) => {
+    if (excludeInvoiceId && inv._id.toString() === excludeInvoiceId.toString()) return false;
+    const invDate = new Date(inv.issuedAt);
+    invDate.setHours(0, 0, 0, 0);
+    return invDate < dayStart;
+  });
+}
+
+/**
+ * Detail/create previous balance from prior invoice rows and customer manual opening.
+ */
+export function computePreviousBalanceAtIssue(previousInvoices, customer) {
+  const calculated = (previousInvoices || []).reduce(
+    (sum, inv) => sum + outstandingFromStoredTotals(inv.totals),
+    0
+  );
+
+  if (previousInvoices.length === 0) {
+    if (
+      customer &&
+      customer.manualPreviousBalance !== null &&
+      customer.manualPreviousBalance !== undefined
+    ) {
+      return Number(customer.manualPreviousBalance) || 0;
+    }
+    return calculated;
+  }
+
+  return calculated;
+}
+
+/**
  * Previous balance for a bill: opening manual balance if no prior invoices, else sum of
  * prior invoices' balance due before this bill's issue date.
  */
@@ -70,31 +112,12 @@ export async function getCustomerPreviousBalanceBeforeInvoice(
   const customer = await Customer.findById(customerId).lean();
   if (!customer) return 0;
 
-  const dayStart = new Date(issuedAt || Date.now());
-  dayStart.setHours(0, 0, 0, 0);
-
   const allInvoices = await Invoice.find({ customerId }).lean();
-  const previousInvoices = allInvoices.filter((inv) => {
-    if (excludeInvoiceId && inv._id.toString() === excludeInvoiceId.toString()) return false;
-    const invDate = new Date(inv.issuedAt);
-    invDate.setHours(0, 0, 0, 0);
-    return invDate < dayStart;
-  });
-
-  const calculated = previousInvoices.reduce(
-    (sum, inv) => sum + outstandingFromStoredTotals(inv.totals),
-    0
+  const previousInvoices = selectPreviousInvoicesBeforeIssue(
+    allInvoices,
+    issuedAt,
+    excludeInvoiceId
   );
 
-  if (previousInvoices.length === 0) {
-    if (
-      customer.manualPreviousBalance !== null &&
-      customer.manualPreviousBalance !== undefined
-    ) {
-      return Number(customer.manualPreviousBalance) || 0;
-    }
-    return calculated;
-  }
-
-  return calculated;
+  return computePreviousBalanceAtIssue(previousInvoices, customer);
 }

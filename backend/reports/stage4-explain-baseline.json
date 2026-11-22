@@ -1,0 +1,305 @@
+{
+  "capturedAt": "2026-11-22T02:19:32.789Z",
+  "target": {
+    "connected": true,
+    "protocol": "mongodb+srv",
+    "host": "cluster0.i5d8u32.mongodb.net",
+    "databaseName": "billing",
+    "atlasStyle": true,
+    "regionHintFromHost": null
+  },
+  "environment": {
+    "nodeEnv": "unset",
+    "renderService": null,
+    "renderEnv": null,
+    "inferredTarget": "atlas-remote"
+  },
+  "collectionCounts": {
+    "invoices": 261,
+    "customers": 187,
+    "collections": 38,
+    "purchases": 13,
+    "stocks": 4,
+    "suppliers": 16,
+    "products": 51,
+    "users": 3,
+    "payments": 0
+  },
+  "indexes": {
+    "invoices": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      },
+      {
+        "v": 2,
+        "key": {
+          "customerId": 1,
+          "issuedAt": -1
+        },
+        "name": "customerId_1_issuedAt_-1",
+        "background": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "createdAt": -1,
+          "issuedAt": -1
+        },
+        "name": "createdAt_-1_issuedAt_-1",
+        "background": true
+      }
+    ],
+    "customers": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      }
+    ],
+    "collections": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      },
+      {
+        "v": 2,
+        "key": {
+          "customerId": 1,
+          "paymentDate": -1
+        },
+        "name": "customerId_1_paymentDate_-1",
+        "background": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "enteredBy": 1
+        },
+        "name": "enteredBy_1",
+        "background": true
+      }
+    ],
+    "purchases": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      }
+    ],
+    "stocks": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      }
+    ],
+    "suppliers": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      }
+    ],
+    "products": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      }
+    ],
+    "users": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      },
+      {
+        "v": 2,
+        "key": {
+          "username": 1
+        },
+        "name": "username_1",
+        "background": true,
+        "unique": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "email": 1
+        },
+        "name": "email_1",
+        "background": true,
+        "sparse": true
+      }
+    ],
+    "payments": [
+      {
+        "v": 2,
+        "key": {
+          "_id": 1
+        },
+        "name": "_id_"
+      }
+    ]
+  },
+  "explains": [
+    {
+      "queryId": "Q1_invoice_listing",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 50,
+      "totalKeysExamined": 50,
+      "nReturned": 50,
+      "winningPlanStage": "LIMIT",
+      "indexesUsed": [
+        "createdAt_-1_issuedAt_-1"
+      ],
+      "inMemorySort": false
+    },
+    {
+      "queryId": "Q2_customer_specific_invoices",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 0,
+      "totalKeysExamined": 0,
+      "nReturned": 0,
+      "winningPlanStage": "PROJECTION_SIMPLE",
+      "indexesUsed": [
+        "customerId_1_issuedAt_-1"
+      ],
+      "inMemorySort": false
+    },
+    {
+      "queryId": "Q3_customer_collections_financial",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 0,
+      "totalKeysExamined": 0,
+      "nReturned": 0,
+      "winningPlanStage": "PROJECTION_SIMPLE",
+      "indexesUsed": [
+        "customerId_1_paymentDate_-1"
+      ],
+      "inMemorySort": true
+    },
+    {
+      "queryId": "Q4_collections_list_global",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 38,
+      "totalKeysExamined": 0,
+      "nReturned": 38,
+      "winningPlanStage": "SORT",
+      "indexesUsed": [],
+      "inMemorySort": true
+    },
+    {
+      "queryId": "Q5_purchase_listing",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 13,
+      "totalKeysExamined": 0,
+      "nReturned": 13,
+      "winningPlanStage": "SORT",
+      "indexesUsed": [],
+      "inMemorySort": true
+    },
+    {
+      "queryId": "Q6_stock_by_productId",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 4,
+      "totalKeysExamined": 0,
+      "nReturned": 1,
+      "winningPlanStage": "LIMIT",
+      "indexesUsed": [],
+      "inMemorySort": false
+    },
+    {
+      "queryId": "Q7_customer_name_sort_plain",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 187,
+      "totalKeysExamined": 0,
+      "nReturned": 187,
+      "winningPlanStage": "SORT",
+      "indexesUsed": [],
+      "inMemorySort": true
+    },
+    {
+      "queryId": "Q8_customer_name_sort_collation",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 187,
+      "totalKeysExamined": 0,
+      "nReturned": 187,
+      "winningPlanStage": "SORT",
+      "indexesUsed": [],
+      "inMemorySort": true
+    },
+    {
+      "queryId": "Q9_supplier_name_sort_plain",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 16,
+      "totalKeysExamined": 0,
+      "nReturned": 16,
+      "winningPlanStage": "SORT",
+      "indexesUsed": [],
+      "inMemorySort": true
+    },
+    {
+      "queryId": "Q10_supplier_name_sort_collation",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 16,
+      "totalKeysExamined": 0,
+      "nReturned": 16,
+      "winningPlanStage": "SORT",
+      "indexesUsed": [],
+      "inMemorySort": true
+    },
+    {
+      "queryId": "Q11_payments_by_invoiceId",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 0,
+      "totalKeysExamined": 0,
+      "nReturned": 0,
+      "winningPlanStage": "COLLSCAN",
+      "indexesUsed": [],
+      "inMemorySort": false
+    },
+    {
+      "queryId": "Q11b_collection_by_invoiceId",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 38,
+      "totalKeysExamined": 0,
+      "nReturned": 0,
+      "winningPlanStage": "COLLSCAN",
+      "indexesUsed": [],
+      "inMemorySort": false
+    },
+    {
+      "queryId": "Q12_customer_financial_batch_invoices",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 0,
+      "totalKeysExamined": 0,
+      "nReturned": 0,
+      "winningPlanStage": "PROJECTION_DEFAULT",
+      "indexesUsed": [
+        "customerId_1_issuedAt_-1"
+      ],
+      "inMemorySort": false
+    }
+  ],
+  "notes": []
+}

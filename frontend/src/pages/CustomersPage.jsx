@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api/client.js';
-import { fetchCustomers, invalidateCache } from '../api/resourceCache.js';
+import { fetchCustomers, fetchInvoicesAggregated, invalidateCache } from '../api/resourceCache.js';
 import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel, readExcelFile, downloadTemplate } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
@@ -126,8 +126,7 @@ export default function CustomersPage() {
       }
       
       // Load all invoices and filter by customerId
-      const invoicesRes = await api.get('/invoices');
-      const allInvoices = invoicesRes.data || [];
+      const { data: allInvoices } = await fetchInvoicesAggregated();
       const filteredInvoices = allInvoices.filter(inv => 
         inv.customerId?._id === customerId || inv.customerId === customerId
       );

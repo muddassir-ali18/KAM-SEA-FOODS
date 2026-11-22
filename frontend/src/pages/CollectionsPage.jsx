@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
-import { fetchCustomers, invalidateCache } from '../api/resourceCache.js';
+import {
+  customerFinancialsCacheKey,
+  fetchCustomerFinancials,
+  fetchCustomersLite,
+  invalidateCache
+} from '../api/resourceCache.js';
 import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
@@ -47,7 +52,7 @@ export default function CollectionsPage() {
       setError('');
       const [collectionsRes, customersData] = await Promise.all([
         api.get('/collections'),
-        fetchCustomers()
+        fetchCustomersLite()
       ]);
       setCollections(collectionsRes.data || []);
       setCustomers(sortByName(customersData || []));
@@ -114,12 +119,17 @@ export default function CollectionsPage() {
     (async () => {
       try {
         setBalanceLoading(true);
-        const data = await fetchCustomers({ force: true });
+        const fresh = await fetchCustomerFinancials(form.customerId);
         if (cancelled) return;
-        const fresh = (data || []).find((c) => matchCustomerId(c._id, form.customerId));
         applyCustomerFinancials(fresh);
         if (fresh) {
-          setCustomers(sortByName(data || []));
+          setCustomers((prev) =>
+            sortByName(
+              prev.map((c) =>
+                matchCustomerId(c._id, form.customerId) ? { ...c, ...fresh } : c
+              )
+            )
+          );
         }
       } catch (err) {
         if (!cancelled && err.response?.status !== 401) {
@@ -152,13 +162,13 @@ export default function CollectionsPage() {
       } else {
         await api.post('/collections', payload);
       }
+      const savedCustomerId = form.customerId;
       resetForm();
       setShowAddForm(false);
-      // Reload both collections and customers to update balance due
-      invalidateCache('customers');
+      invalidateCache('customers', 'customers-lite', customerFinancialsCacheKey(savedCustomerId));
       const [collectionsRes, customersData] = await Promise.all([
         api.get('/collections'),
-        fetchCustomers({ force: true })
+        fetchCustomersLite()
       ]);
       setCollections(collectionsRes.data || []);
       setCustomers(sortByName(customersData || []));

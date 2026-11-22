@@ -1,0 +1,35 @@
+{
+  "capturedAt": "2026-11-22T02:33:15.103Z",
+  "database": "billing",
+  "note": "Read-only explains for Stage 7 list filters. No new indexes applied (per Stage 7 constraints).",
+  "explains": [
+    {
+      "name": "pending",
+      "examined": 261,
+      "returned": 50,
+      "stage": "SORT",
+      "indexName": null,
+      "interpretation": "Full collection scan before sort/limit — pending OR predicate not covered by existing indexes."
+    },
+    {
+      "name": "cash",
+      "examined": 174,
+      "returned": 50,
+      "stage": "SUBPLAN",
+      "indexName": null,
+      "interpretation": "customerId null / missing — partial index not present; examined < full 261."
+    },
+    {
+      "name": "credit",
+      "examined": 87,
+      "returned": 50,
+      "stage": "SORT",
+      "indexName": null,
+      "interpretation": "customerId exists filter reduces set; sort not index-covered without compound sort index."
+    }
+  ],
+  "existingIndexes": [
+    "customerId_1_issuedAt_-1",
+    "createdAt_-1_issuedAt_-1"
+  ]
+}

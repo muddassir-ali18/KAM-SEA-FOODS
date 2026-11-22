@@ -1,14 +1,34 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.js';
+import { fetchInvoicesFiltered, invalidateInvoiceCaches } from '../api/resourceCache.js';
+import { TableSkeleton } from '../components/LoadingSkeletons.jsx';
+import InvoiceTablePagination from '../components/InvoiceTablePagination.jsx';
+import { useServerInvoiceList } from '../hooks/useServerInvoiceList.js';
 import { useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
 export default function PendingSalesPage() {
   const navigate = useNavigate();
-  const [invoices, setInvoices] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const listBaseQuery = useMemo(
+    () => ({ pending: '1', sort: 'recent', includeTotals: '1' }),
+    []
+  );
+  const {
+    invoices: pagedInvoices,
+    meta: listMeta,
+    totals,
+    loading,
+    reload
+  } = useServerInvoiceList({
+    baseQuery: listBaseQuery,
+    page,
+    limit: pageSize,
+    searchTerm
+  });
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [editingInvoice, setEditingInvoice] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -34,40 +54,9 @@ export default function PendingSalesPage() {
   };
 
 
-  const loadInvoices = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get('/invoices');
-      // Filter for pending invoices (those with balance > 0 or non-finalized drafts)
-      // Exclude finalized bills - they should appear in main sales page
-      const allInvoices = res.data || [];
-      const pendingInvoices = allInvoices.filter(inv => 
-        !inv.isFinalized && ((inv.status === 'draft') || (inv.status !== 'draft' && (inv.totals?.balance || 0) > 0))
-      );
-      // Sort by recently updated (updatedAt or createdAt), then by bill number
-      pendingInvoices.sort((a, b) => {
-        const dateA = new Date(a.updatedAt || a.createdAt || 0);
-        const dateB = new Date(b.updatedAt || b.createdAt || 0);
-        if (dateB.getTime() !== dateA.getTime()) {
-          return dateB.getTime() - dateA.getTime(); // Newest first
-        }
-        // If dates are same, sort by bill number (numeric)
-        const billNumA = parseInt(a.billNumber || '0', 10);
-        const billNumB = parseInt(b.billNumber || '0', 10);
-        return billNumB - billNumA; // Higher bill number first
-      });
-      setInvoices(pendingInvoices);
-    } catch (err) {
-      if (err.response?.status === 401) return;
-      console.error('Error loading invoices:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadInvoices();
-  }, []);
+    setPage(1);
+  }, [searchTerm]);
 
   // Load form data when edit modal opens
   useEffect(() => {
@@ -273,7 +262,8 @@ export default function PendingSalesPage() {
       setShowEditModal(false);
       setEditingInvoice(null);
       resetEditForm();
-      await loadInvoices();
+      invalidateInvoiceCaches();
+      await reload();
       alert('Invoice updated successfully!');
     } catch (err) {
       setEditFormError(err.response?.data?.message || 'Failed to update invoice');
@@ -287,7 +277,8 @@ export default function PendingSalesPage() {
     }
     try {
       await api.put(`/invoices/${invoiceId}/finalize`);
-      await loadInvoices();
+      invalidateInvoiceCaches();
+      await reload();
       alert('Invoice finalized successfully!');
     } catch (err) {
       alert('Error: ' + (err.response?.data?.message || err.message));
@@ -303,8 +294,20 @@ export default function PendingSalesPage() {
     return `${day}/${month}/${year}`;
   };
 
-  const handlePrintPreview = () => {
-    const printData = invoices.map(inv => ({
+  const loadPendingForExport = async () => {
+    const result = await fetchInvoicesFiltered({
+      ...listBaseQuery,
+      page: 1,
+      limit: 500,
+      search: searchTerm.trim() || undefined,
+      includeTotals: undefined
+    });
+    return result.data;
+  };
+
+  const handlePrintPreview = async () => {
+    const exportRows = await loadPendingForExport();
+    const printData = exportRows.map(inv => ({
       'Customer': inv.customerId?.name || 'Unknown',
       'Bill Number': inv.billNumber || inv._id.slice(-8),
       'Issued Date': formatDateNumeric(inv.issuedAt),
@@ -316,8 +319,9 @@ export default function PendingSalesPage() {
     printPreview(printData, 'Pending Sales Bills');
   };
 
-  const handleExport = () => {
-    const excelData = invoices.map(inv => ({
+  const handleExport = async () => {
+    const exportRows = await loadPendingForExport();
+    const excelData = exportRows.map(inv => ({
       'Customer': inv.customerId?.name || 'Unknown',
       'Bill Number': inv.billNumber || inv._id.slice(-8),
       'Issued Date': formatDateNumeric(inv.issuedAt),
@@ -329,43 +333,16 @@ export default function PendingSalesPage() {
     exportToExcel(excelData, 'pending_sales', Object.keys(excelData[0] || {}));
   };
 
-  const summary = invoices.reduce((acc, inv) => {
-    acc.totalAmount += inv.totals?.total || 0;
-    acc.totalPaid += inv.totals?.paid || 0;
-    acc.totalBalance += inv.totals?.balance || 0;
-    return acc;
-  }, { totalAmount: 0, totalPaid: 0, totalBalance: 0 });
-
-  const filteredInvoices = invoices.filter(inv => {
-    const matchesSearch = !searchTerm || 
-      (inv.customerId?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (inv.billNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      inv._id.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
-  });
+  const summary = {
+    totalAmount: totals?.revenue ?? 0,
+    totalPaid: totals?.paid ?? 0,
+    totalBalance: totals?.balance ?? 0
+  };
+  const summaryLoading = loading && !totals;
 
   const currency = (amount = 0) => {
     return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
   };
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ 
-            width: '50px', 
-            height: '50px', 
-            border: '4px solid rgba(34, 211, 238, 0.2)', 
-            borderTop: '4px solid #22d3ee', 
-            borderRadius: '50%', 
-            animation: 'spin 1s linear infinite',
-            margin: '0 auto 1rem'
-          }}></div>
-          <p style={{ color: '#94a3b8', margin: 0 }}>Loading pending sales...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', padding: '1.5rem' }}>
@@ -430,7 +407,7 @@ export default function PendingSalesPage() {
           }}>
             <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Pending Amount</p>
             <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-              {currency(summary.totalAmount)}
+              {summaryLoading ? '—' : currency(summary.totalAmount)}
             </p>
           </div>
           <div style={{
@@ -442,7 +419,7 @@ export default function PendingSalesPage() {
           }}>
             <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Paid</p>
             <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#86efac' }}>
-              {currency(summary.totalPaid)}
+              {summaryLoading ? '—' : currency(summary.totalPaid)}
             </p>
           </div>
           <div style={{
@@ -454,7 +431,7 @@ export default function PendingSalesPage() {
           }}>
             <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Outstanding Balance</p>
             <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#fde047' }}>
-              {currency(summary.totalBalance)}
+              {summaryLoading ? '—' : currency(summary.totalBalance)}
             </p>
           </div>
           <div style={{
@@ -466,7 +443,7 @@ export default function PendingSalesPage() {
           }}>
             <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Pending Bills</p>
             <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-              {invoices.length}
+              {summaryLoading ? '—' : (listMeta?.total ?? 0)}
             </p>
           </div>
         </div>
@@ -540,10 +517,12 @@ export default function PendingSalesPage() {
               borderRadius: '2px',
               display: 'inline-block'
             }}></span>
-            Pending Bills ({filteredInvoices.length})
+            Pending Bills ({listMeta?.total ?? 0})
           </h2>
         </div>
-        {filteredInvoices.length === 0 ? (
+        {loading ? (
+          <TableSkeleton rows={8} />
+        ) : (listMeta?.total ?? 0) === 0 ? (
           <div style={{ padding: '4rem 2rem', textAlign: 'center' }}>
             <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>✅</div>
             <p style={{ color: '#94a3b8', fontSize: '1.1rem', margin: 0 }}>
@@ -568,12 +547,12 @@ export default function PendingSalesPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredInvoices.map((inv, index) => {
+                {pagedInvoices.map((inv, index) => {
                   return (
                   <tr 
                     key={inv._id}
                     style={{
-                      borderBottom: index < filteredInvoices.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
+                      borderBottom: index < pagedInvoices.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
                       transition: 'all 0.2s ease',
                       cursor: 'pointer'
                     }}
@@ -704,6 +683,8 @@ export default function PendingSalesPage() {
           </div>
         )}
       </div>
+
+      {!loading && <InvoiceTablePagination meta={listMeta} onPageChange={setPage} />}
 
       {/* Invoice Details Modal */}
       {selectedInvoice && (
@@ -1014,7 +995,8 @@ export default function PendingSalesPage() {
                         });
                         alert('Invoice converted to draft successfully!');
                         setSelectedInvoice(null);
-                        await loadInvoices();
+                        invalidateInvoiceCaches();
+                        await reload();
                       } catch (err) {
                         alert('Error: ' + (err.response?.data?.message || err.message));
                       }

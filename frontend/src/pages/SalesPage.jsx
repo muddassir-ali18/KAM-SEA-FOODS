@@ -1,6 +1,19 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { api } from '../api/client.js';
-import { fetchCustomers, fetchInvoices, fetchProducts, fetchStocks, invalidateCache } from '../api/resourceCache.js';
+import {
+  customerFinancialsCacheKey,
+  DEFAULT_INVOICE_PAGE_SIZE,
+  fetchCustomerFinancials,
+  fetchCustomersLite,
+  fetchInvoicesAggregated,
+  fetchProducts,
+  fetchStocks,
+  invalidateCache,
+  invalidateInvoiceCaches
+} from '../api/resourceCache.js';
+import InvoiceTablePagination from '../components/InvoiceTablePagination.jsx';
+import { TableSkeleton } from '../components/LoadingSkeletons.jsx';
+import { usePaginatedInvoices } from '../hooks/usePaginatedInvoices.js';
 import { sortByName } from '../utils/sortByName.js';
 import { productSupplierLabel, stockProductId } from '../utils/productStockLabel.js';
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
@@ -9,9 +22,10 @@ import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
 export default function SalesPage() {
-  const [invoices, setInvoices] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [statsInvoices, setStatsInvoices] = useState([]);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
@@ -40,22 +54,33 @@ export default function SalesPage() {
   };
 
 
-  const loadInvoices = async () => {
+  const {
+    invoices: tableInvoices,
+    meta: tableMeta,
+    loading: tableLoading,
+    reload: reloadTable
+  } = usePaginatedInvoices({ page, limit: DEFAULT_INVOICE_PAGE_SIZE, searchTerm });
+
+  const loadStatsInvoices = async () => {
     try {
-      setLoading(true);
-      const data = await fetchInvoices();
-      setInvoices(data || []);
+      setStatsLoading(true);
+      const { data } = await fetchInvoicesAggregated();
+      setStatsInvoices(data || []);
     } catch (err) {
       if (err.response?.status === 401) return;
-      console.error('Error loading invoices:', err);
+      console.error('Error loading invoice stats:', err);
     } finally {
-      setLoading(false);
+      setStatsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadInvoices();
+    loadStatsInvoices();
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm]);
 
   const [stocks, setStocks] = useState([]); // Add stocks state
   const itemRowRefs = useRef([]);
@@ -67,7 +92,7 @@ export default function SalesPage() {
       const loadFormData = async () => {
         try {
           const [customersData, productsData, stocksData] = await Promise.all([
-            fetchCustomers(),
+            fetchCustomersLite(),
             fetchProducts(),
             fetchStocks()
           ]);
@@ -83,18 +108,34 @@ export default function SalesPage() {
     }
   }, [showInvoiceModal]);
 
-  // Load customer details when customer is selected
+  // Load customer financials when customer is selected (previous balance for totals)
   useEffect(() => {
-    if (customerId) {
-      const customer = customers.find(c => c._id === customerId);
-      setSelectedCustomer(customer);
-    } else {
+    if (!customerId) {
       setSelectedCustomer(null);
+      return;
     }
+    const fromList = customers.find((c) => String(c._id) === String(customerId));
+    if (fromList) setSelectedCustomer(fromList);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const financials = await fetchCustomerFinancials(customerId);
+        if (!cancelled) setSelectedCustomer(financials);
+      } catch (err) {
+        if (!cancelled && err.response?.status !== 401) {
+          console.error('Error loading customer financials:', err);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [customerId, customers]);
 
   const handlePrintPreview = () => {
-    const printData = invoices.map(inv => ({
+    const printData = statsInvoices.map(inv => ({
       'Customer': inv.customerId?.name || 'Unknown',
       'Bill Number': inv.billNumber || '-',
       'Issued Date': inv.issuedAt ? new Date(inv.issuedAt).toLocaleDateString() : '-',
@@ -110,7 +151,7 @@ export default function SalesPage() {
 
   const handleExport = async (format) => {
     if (format === 'xlsx') {
-      const excelData = invoices.map(inv => ({
+      const excelData = statsInvoices.map(inv => ({
         'Customer': inv.customerId?.name || 'Unknown',
         'Bill Number': inv.billNumber || '-',
         'Issued Date': inv.issuedAt ? new Date(inv.issuedAt).toLocaleDateString() : '-',
@@ -147,7 +188,10 @@ export default function SalesPage() {
   const todayEnd = new Date(today);
   todayEnd.setHours(23, 59, 59, 999);
 
-  const todaysInvoices = invoices.filter(inv => {
+  const loading = tableLoading;
+  const summaryLoading = statsLoading;
+
+  const todaysInvoices = statsInvoices.filter(inv => {
     if (!inv.issuedAt) return false;
     const invDate = new Date(inv.issuedAt);
     if (isNaN(invDate.getTime())) return false;
@@ -155,7 +199,7 @@ export default function SalesPage() {
     return invDate.getTime() === today.getTime();
   });
 
-  const oldInvoices = invoices.filter(inv => {
+  const oldInvoices = statsInvoices.filter(inv => {
     if (!inv.issuedAt) return false;
     const invDate = new Date(inv.issuedAt);
     if (isNaN(invDate.getTime())) return false;
@@ -164,7 +208,7 @@ export default function SalesPage() {
   });
 
   // Calculate summary statistics for all invoices
-  const summary = invoices.reduce((acc, inv) => {
+  const summary = statsInvoices.reduce((acc, inv) => {
     acc.totalRevenue += inv.totals?.total || 0;
     acc.totalCollected += inv.totals?.paid || 0;
     acc.totalBalance += inv.totals?.balance || 0;
@@ -180,39 +224,30 @@ export default function SalesPage() {
   }, { totalRevenue: 0, totalCollected: 0, totalBalance: 0 });
 
   // Filter invoices
-  const filteredInvoices = invoices.filter(inv => {
-    const matchesSearch = !searchTerm || 
-      (inv.customerId?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (inv.billNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
+  const pageTodaysInvoices = tableInvoices.filter((inv) => {
+    if (!inv.issuedAt) return false;
+    const invDate = new Date(inv.issuedAt);
+    if (isNaN(invDate.getTime())) return false;
+    invDate.setHours(0, 0, 0, 0);
+    return invDate.getTime() === today.getTime();
   });
 
-  // Filter today's and old invoices separately
-  const filteredTodaysInvoices = todaysInvoices
-    .filter(inv => {
-      const matchesSearch = !searchTerm || 
-        (inv.customerId?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (inv.billNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
-      return matchesSearch;
-    })
-    .sort((a, b) => {
-      const dateA = a.issuedAt ? new Date(a.issuedAt).getTime() : 0;
-      const dateB = b.issuedAt ? new Date(b.issuedAt).getTime() : 0;
-      return dateB - dateA; // Sort by issued date descending (newest first)
-    });
+  const pageOldInvoices = tableInvoices.filter((inv) => {
+    if (!inv.issuedAt) return false;
+    const invDate = new Date(inv.issuedAt);
+    if (isNaN(invDate.getTime())) return false;
+    invDate.setHours(0, 0, 0, 0);
+    return invDate.getTime() < today.getTime();
+  });
 
-  const filteredOldInvoices = oldInvoices
-    .filter(inv => {
-      const matchesSearch = !searchTerm || 
-        (inv.customerId?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (inv.billNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
-      return matchesSearch;
-    })
-    .sort((a, b) => {
-      const dateA = a.issuedAt ? new Date(a.issuedAt).getTime() : 0;
-      const dateB = b.issuedAt ? new Date(b.issuedAt).getTime() : 0;
-      return dateB - dateA; // Sort by issued date descending (newest first)
-    });
+  const sortByIssuedDesc = (a, b) => {
+    const dateA = a.issuedAt ? new Date(a.issuedAt).getTime() : 0;
+    const dateB = b.issuedAt ? new Date(b.issuedAt).getTime() : 0;
+    return dateB - dateA;
+  };
+
+  const filteredTodaysInvoices = [...pageTodaysInvoices].sort(sortByIssuedDesc);
+  const filteredOldInvoices = [...pageOldInvoices].sort(sortByIssuedDesc);
 
   const currency = (amount = 0) => {
     return Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
@@ -411,34 +446,17 @@ export default function SalesPage() {
         expense: Number(expense) || 0,
         paid: isDraft ? 0 : invoiceTotals.paid
       });
-      invalidateCache('stocks', 'invoices');
+      invalidateCache('stocks', 'customers', 'customers-lite');
+      invalidateInvoiceCaches();
+      if (customerId) invalidateCache(customerFinancialsCacheKey(customerId));
       resetInvoiceForm();
       setShowInvoiceModal(false);
-      await loadInvoices();
+      await Promise.all([reloadTable(), loadStatsInvoices()]);
     } catch (err) {
       setFormError(err.response?.data?.message || 'Failed to create invoice');
       setFormLoading(false);
     }
   };
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ 
-            width: '50px', 
-            height: '50px', 
-            border: '4px solid rgba(34, 211, 238, 0.2)', 
-            borderTop: '4px solid #22d3ee', 
-            borderRadius: '50%', 
-            animation: 'spin 1s linear infinite',
-            margin: '0 auto 1rem'
-          }}></div>
-          <p style={{ color: '#94a3b8', margin: 0 }}>Loading invoices...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -560,7 +578,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Revenue</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-                {currency(todaysSummary.totalRevenue)}
+                {summaryLoading ? '—' : currency(todaysSummary.totalRevenue)}
               </p>
             </div>
             <div style={{
@@ -572,7 +590,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Collected</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#86efac' }}>
-                {currency(todaysSummary.totalCollected)}
+                {summaryLoading ? '—' : currency(todaysSummary.totalCollected)}
               </p>
             </div>
             <div style={{
@@ -584,7 +602,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Outstanding</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#fde047' }}>
-                {currency(todaysSummary.totalBalance)}
+                {summaryLoading ? '—' : currency(todaysSummary.totalBalance)}
               </p>
             </div>
             <div style={{
@@ -596,7 +614,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Today's Invoices</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#60a5fa' }}>
-                {todaysInvoices.length}
+                {summaryLoading ? '—' : todaysInvoices.length}
               </p>
             </div>
           </div>
@@ -637,7 +655,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Revenue</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#e2e8f0' }}>
-                {currency(summary.totalRevenue)}
+                {summaryLoading ? '—' : currency(summary.totalRevenue)}
               </p>
             </div>
             <div style={{
@@ -649,7 +667,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Collected</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#86efac' }}>
-                {currency(summary.totalCollected)}
+                {summaryLoading ? '—' : currency(summary.totalCollected)}
               </p>
             </div>
             <div style={{
@@ -661,7 +679,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Outstanding</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#fde047' }}>
-                {currency(summary.totalBalance)}
+                {summaryLoading ? '—' : currency(summary.totalBalance)}
               </p>
             </div>
             <div style={{
@@ -673,7 +691,7 @@ export default function SalesPage() {
             }}>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>Total Invoices</p>
               <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#60a5fa' }}>
-                {invoices.length}
+                {summaryLoading ? '—' : (tableMeta?.total ?? statsInvoices.length)}
               </p>
             </div>
           </div>
@@ -1287,6 +1305,12 @@ export default function SalesPage() {
           </div>
         )}
       </div>
+
+      {loading ? (
+        <TableSkeleton rows={6} />
+      ) : (
+        <InvoiceTablePagination meta={tableMeta} onPageChange={setPage} disabled={loading} />
+      )}
 
       {/* New Invoice Modal */}
       {showInvoiceModal && (

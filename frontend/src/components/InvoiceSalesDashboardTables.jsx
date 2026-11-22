@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-export default function InvoiceSalesDashboardTables({
+function InvoiceSalesDashboardTables({
   invoices = [],
   searchTerm = '',
   invoiceLinkBase = '/invoices',
   showEnteredBy = false,
+  serverPaginated = false,
 }) {
   const navigate = useNavigate();
 
@@ -42,8 +43,26 @@ export default function InvoiceSalesDashboardTables({
   const filteredTodaysInvoices = todaysInvoices.filter(matchesSearch);
   const filteredOldInvoices = oldInvoices.filter(matchesSearch);
 
+  if (!filteredTodaysInvoices.length && !filteredOldInvoices.length) {
+    return (
+      <div className="card" style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+        <p style={{ margin: 0 }}>No invoices match your filters on this page.</p>
+        {serverPaginated && !searchTerm ? (
+          <p style={{ margin: '0.75rem 0 0', fontSize: '0.85rem' }}>
+            Today / prior sections show the current results page only — use search to scan all invoices.
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <>
+      {serverPaginated && !searchTerm ? (
+        <p style={{ margin: '0 0 1rem', color: '#64748b', fontSize: '0.85rem' }}>
+          Sales tables below reflect the current page of results (not the full invoice history).
+        </p>
+      ) : null}
       {/* Today's Sales Table */}
       {filteredTodaysInvoices.length > 0 && (
         <div className="card" style={{
@@ -569,3 +588,5 @@ export default function InvoiceSalesDashboardTables({
     </>
   );
 }
+
+export default memo(InvoiceSalesDashboardTables);

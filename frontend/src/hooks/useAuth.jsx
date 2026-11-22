@@ -1,16 +1,40 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setAuthToken, setStoredRefreshToken } from '../api/client.js';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState
+} from 'react';
+import {
+  api,
+  clearClientSession,
+  setAuthToken,
+  setStoredRefreshToken
+} from '../api/client.js';
+import { coordinatedRefresh, invalidateAuthSession, subscribeSessionRefresh } from '../api/authRefreshCoordinator.js';
+import { performRefreshSession } from '../api/authSessionRefresh.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const auth = useProvideAuth();
-  const value = useMemo(() => auth, [auth]);
+  const value = useProvideAuth();
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
   return useContext(AuthContext);
+}
+
+function applySessionData({ user, accessToken, refreshToken }, setters) {
+  const { setUser, setToken } = setters;
+  setUser(user);
+  setToken(accessToken);
+  setAuthToken(accessToken);
+  localStorage.setItem('accessToken', accessToken);
+  if (refreshToken) {
+    setStoredRefreshToken(refreshToken);
+  }
 }
 
 function useProvideAuth() {
@@ -24,85 +48,109 @@ function useProvideAuth() {
     return '';
   });
   const [loading, setLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
   const [error, setError] = useState('');
 
-  const login = async (username, password) => {
+  const refresh = useCallback(async () => {
+    const data = await coordinatedRefresh(performRefreshSession);
+    applySessionData(data, { setUser, setToken });
+    return data;
+  }, []);
+
+  const login = useCallback(async (username, password) => {
     setLoading(true);
     setError('');
+    invalidateAuthSession();
     try {
       const res = await api.post('/auth/login', { username, password });
-      setUser(res.data.user);
-      setToken(res.data.accessToken);
-      setAuthToken(res.data.accessToken);
-      localStorage.setItem('accessToken', res.data.accessToken);
-      setStoredRefreshToken(res.data.refreshToken);
+      applySessionData(
+        {
+          user: res.data.user,
+          accessToken: res.data.accessToken,
+          refreshToken: res.data.refreshToken
+        },
+        { setUser, setToken }
+      );
     } catch (err) {
       console.error('Login error:', err);
-      const errorMessage = err.response?.data?.message || err.message || 'Login failed. Please check your username and password.';
+      const errorMessage =
+        err.response?.data?.message ||
+        err.message ||
+        'Login failed. Please check your username and password.';
       setError(errorMessage);
-      // Clear user state on error
       setUser(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const refresh = async () => {
-    try {
-      const refreshToken = localStorage.getItem('refreshToken');
-      const res = await api.post('/auth/refresh', { refreshToken });
-      setUser(res.data.user);
-      setToken(res.data.accessToken);
-      setAuthToken(res.data.accessToken);
-      localStorage.setItem('accessToken', res.data.accessToken);
-      if (res.data.refreshToken) {
-        setStoredRefreshToken(res.data.refreshToken);
-      }
-    } catch (err) {
-      setUser(null);
-      setToken('');
-      setAuthToken(null);
-      localStorage.removeItem('accessToken');
-      setStoredRefreshToken(null);
-    }
-  };
-
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
-    } catch (err) {
+    } catch {
       // Ignore logout errors
     }
+    invalidateAuthSession();
     setUser(null);
     setToken('');
     setAuthToken(null);
     localStorage.removeItem('accessToken');
     setStoredRefreshToken(null);
-  };
+  }, []);
 
   useEffect(() => {
+    return subscribeSessionRefresh((data) => {
+      if (data?.accessToken) {
+        applySessionData(
+          {
+            user: data.user,
+            accessToken: data.accessToken,
+            refreshToken: data.refreshToken
+          },
+          { setUser, setToken }
+        );
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
     const initAuth = async () => {
+      setInitializing(true);
       const storedToken = localStorage.getItem('accessToken');
       const storedRefreshToken = localStorage.getItem('refreshToken');
+
       if (storedToken && storedRefreshToken) {
         setAuthToken(storedToken);
         try {
           await refresh();
-        } catch (err) {
-          setUser(null);
-          setToken('');
-          setAuthToken(null);
-          localStorage.removeItem('accessToken');
-          setStoredRefreshToken(null);
+        } catch {
+          if (!cancelled) {
+            clearClientSession({ redirect: false });
+            setUser(null);
+            setToken('');
+          }
         }
       } else if (storedToken) {
         localStorage.removeItem('accessToken');
         setAuthToken(null);
+        setToken('');
+      }
+
+      if (!cancelled) {
+        setInitializing(false);
       }
     };
+
     initAuth();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
 
-  return { user, token, login, logout, loading, error };
+  return useMemo(
+    () => ({ user, token, login, logout, refresh, loading, initializing, error }),
+    [user, token, login, logout, refresh, loading, initializing, error]
+  );
 }
-

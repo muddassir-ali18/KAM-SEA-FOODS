@@ -1,35 +1,57 @@
+import { lazy, Suspense, useEffect } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
-import DashboardPage from './pages/DashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-import AccountantDashboardPage from './pages/AccountantDashboardPage.jsx';
-import AccountantInvoicePage from './pages/AccountantInvoicePage.jsx';
-import ExpensesPage from './pages/ExpensesPage.jsx';
-import PurchasesPage from './pages/PurchasesPage.jsx';
-import SalesPage from './pages/SalesPage.jsx';
-import SalesAnalyticsPage from './pages/SalesAnalyticsPage.jsx';
-import PurchaseAnalyticsPage from './pages/PurchaseAnalyticsPage.jsx';
-import ReportsPage from './pages/ReportsPage.jsx';
-import ProfitLossPage from './pages/ProfitLossPage.jsx';
-import SettingsPage from './pages/SettingsPage.jsx';
-import CustomersPage from './pages/CustomersPage.jsx';
-import ProductsPage from './pages/ProductsPage.jsx';
-import SuppliersPage from './pages/SuppliersPage.jsx';
-import StocksPage from './pages/StocksPage.jsx';
-import PendingSalesPage from './pages/PendingSalesPage.jsx';
-import PendingPurchasesPage from './pages/PendingPurchasesPage.jsx';
-import CashSalesPage from './pages/CashSalesPage.jsx';
-import BillDetailPage from './pages/BillDetailPage.jsx';
-import EditPendingSalesPage from './pages/EditPendingSalesPage.jsx';
-import EditPendingPurchasesPage from './pages/EditPendingPurchasesPage.jsx';
-import CollectionsPage from './pages/CollectionsPage.jsx';
+import { RouteLoadingFallback } from './components/LoadingSkeletons.jsx';
 import { AuthProvider, useAuth } from './hooks/useAuth.jsx';
-import { useEffect, useState } from 'react';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
+const AccountantDashboardPage = lazy(() => import('./pages/AccountantDashboardPage.jsx'));
+const AccountantInvoicePage = lazy(() => import('./pages/AccountantInvoicePage.jsx'));
+const ExpensesPage = lazy(() => import('./pages/ExpensesPage.jsx'));
+const PurchasesPage = lazy(() => import('./pages/PurchasesPage.jsx'));
+const SalesPage = lazy(() => import('./pages/SalesPage.jsx'));
+const SalesAnalyticsPage = lazy(() => import('./pages/SalesAnalyticsPage.jsx'));
+const PurchaseAnalyticsPage = lazy(() => import('./pages/PurchaseAnalyticsPage.jsx'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'));
+const ProfitLossPage = lazy(() => import('./pages/ProfitLossPage.jsx'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage.jsx'));
+const ProductsPage = lazy(() => import('./pages/ProductsPage.jsx'));
+const SuppliersPage = lazy(() => import('./pages/SuppliersPage.jsx'));
+const StocksPage = lazy(() => import('./pages/StocksPage.jsx'));
+const PendingSalesPage = lazy(() => import('./pages/PendingSalesPage.jsx'));
+const PendingPurchasesPage = lazy(() => import('./pages/PendingPurchasesPage.jsx'));
+const CashSalesPage = lazy(() => import('./pages/CashSalesPage.jsx'));
+const BillDetailPage = lazy(() => import('./pages/BillDetailPage.jsx'));
+const EditPendingSalesPage = lazy(() => import('./pages/EditPendingSalesPage.jsx'));
+const EditPendingPurchasesPage = lazy(() => import('./pages/EditPendingPurchasesPage.jsx'));
+const CollectionsPage = lazy(() => import('./pages/CollectionsPage.jsx'));
+
+function AuthLoadingShell({ message = 'Loading...' }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#0f172a' }}>
+      <div style={{ textAlign: 'center' }}>
+        <div style={{
+          width: '50px',
+          height: '50px',
+          border: '4px solid rgba(34, 211, 238, 0.2)',
+          borderTop: '4px solid #22d3ee',
+          borderRadius: '50%',
+          animation: 'spin 1s linear infinite',
+          margin: '0 auto 1rem'
+        }} />
+        <p style={{ color: '#94a3b8', margin: 0 }}>{message}</p>
+      </div>
+    </div>
+  );
+}
 
 function ProtectedLayout({ children, requireRole }) {
-  const { user } = useAuth();
+  const { user, initializing } = useAuth();
   const navigate = useNavigate();
   
   useEffect(() => {
+    if (initializing) return;
     if (!user) {
       navigate('/login');
     } else if (requireRole && user.role !== requireRole) {
@@ -42,26 +64,14 @@ function ProtectedLayout({ children, requireRole }) {
         navigate('/collections');
       }
     }
-  }, [user, navigate, requireRole]);
-  
-  // Show loading while checking auth
+  }, [user, initializing, navigate, requireRole]);
+
+  if (initializing) {
+    return <AuthLoadingShell message="Restoring session…" />;
+  }
+
   if (!user) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#0f172a' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ 
-            width: '50px', 
-            height: '50px', 
-            border: '4px solid rgba(34, 211, 238, 0.2)', 
-            borderTop: '4px solid #22d3ee', 
-            borderRadius: '50%', 
-            animation: 'spin 1s linear infinite',
-            margin: '0 auto 1rem'
-          }}></div>
-          <p style={{ color: '#94a3b8', margin: 0 }}>Loading...</p>
-        </div>
-      </div>
-    );
+    return <AuthLoadingShell message="Redirecting to login…" />;
   }
   
   if (requireRole && user.role !== requireRole) {
@@ -176,6 +186,7 @@ function AdminLayout() {
         </div>
       </aside>
       <main className="content">
+        <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/sales" element={<SalesPage />} />
@@ -199,6 +210,7 @@ function AdminLayout() {
           <Route path="/profit-loss" element={<ProfitLossPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
+        </Suspense>
       </main>
     </div>
   );
@@ -279,6 +291,7 @@ function AccountantLayout() {
         </div>
       </aside>
       <main className="content">
+        <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/accountant" element={<AccountantDashboardPage />} />
           <Route path="/accountant/invoice" element={<AccountantInvoicePage />} />
@@ -298,6 +311,7 @@ function AccountantLayout() {
           <Route path="/accountant/stocks" element={<StocksPage />} />
           <Route path="/accountant/settings" element={<SettingsPage />} />
         </Routes>
+        </Suspense>
       </main>
     </div>
   );
@@ -342,9 +356,11 @@ function StaffLayout() {
         </div>
       </aside>
       <main className="content">
+        <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/collections" element={<CollectionsPage />} />
         </Routes>
+        </Suspense>
       </main>
     </div>
   );

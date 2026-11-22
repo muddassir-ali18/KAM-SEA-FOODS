@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import Joi from 'joi';
 import User from '../models/User.js';
 import { requireRole } from '../middleware/auth.js';
+import { clearAuthUserCache } from '../middleware/authUserCache.js';
 
 const router = express.Router();
 
@@ -41,7 +42,8 @@ router.put('/change-password', async (req, res) => {
     const newPasswordHash = await bcrypt.hash(value.newPassword, 10);
     user.passwordHash = newPasswordHash;
     await user.save();
-    
+    clearAuthUserCache(userId);
+
     res.json({ message: 'Password changed successfully' });
   } catch (err) {
     console.error('Change password error:', err);
@@ -74,8 +76,12 @@ router.post('/', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   await User.findByIdAndDelete(req.params.id);
+  clearAuthUserCache(req.params.id);
   res.json({ ok: true });
 });
+
+// Admin user role/username/email updates are not exposed via API today.
+// When adding PUT/PATCH routes, call clearAuthUserCache(userId) after successful updates.
 
 export default router;
 
