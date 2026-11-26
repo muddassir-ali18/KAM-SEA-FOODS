@@ -140,6 +140,10 @@ export default function VoiceAssistantPanel() {
               This browser has limited speech support. Use Chrome or Edge for voice, or type your command below.
             </p>
           )}
+          <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+            Tamil &amp; Tanglish: use natural phrases like &quot;Rahman ku invoice pannu&quot;, &quot;rendu kilo chicken&quot;,
+            &quot;credit la podu&quot;. You can type Tamil script too. Click <strong>Stop listening</strong> when done, then confirm.
+          </p>
 
           <motionListening voiceState={voiceState} STATES={STATES} />
 

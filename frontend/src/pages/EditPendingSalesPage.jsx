@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 
@@ -17,7 +18,6 @@ export default function EditPendingSalesPage() {
   const [dueDate, setDueDate] = useState('');
   const [billNumber, setBillNumber] = useState('');
   const [box, setBox] = useState('');
-  const [expense, setExpense] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('sent');
   const [paidAmount, setPaidAmount] = useState('');
   const [items, setItems] = useState([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
@@ -53,7 +53,6 @@ export default function EditPendingSalesPage() {
         setDueDate(invoiceData.dueAt ? new Date(invoiceData.dueAt).toISOString().split('T')[0] : '');
         setBillNumber(invoiceData.billNumber || '');
         setBox(invoiceData.box || '');
-        setExpense(String(invoiceData.expense || invoiceData.totals?.expense || 0));
         setPaymentStatus(invoiceData.status || 'sent');
         setPaidAmount(String(invoiceData.totals?.paid || 0));
         
@@ -107,25 +106,17 @@ export default function EditPendingSalesPage() {
   };
 
   const totals = useMemo(() => {
-    const subtotal = items.reduce((sum, i) => {
-      const lineTotal = getLineTotal(i);
-      return sum + lineTotal;
-    }, 0);
-    const total = subtotal;
-    const expenseAmount = Number(expense) || 0;
-    const balance = Math.max(total - expenseAmount, 0);
+    const subtotal = items.reduce((sum, i) => sum + getLineTotal(i), 0);
     const previousBalance = selectedCustomer?.previousBalance ?? 0;
-    const grandTotal = balance + previousBalance;
     let paid = 0;
+    const preview = computeInvoiceTotals({ subtotal, expense: 0, previousBalance, paid: 0 });
     if (paymentStatus === 'paid') {
-      paid = grandTotal;
+      paid = preview.grandTotal;
     } else if (paymentStatus === 'partial') {
       paid = Number(paidAmount) || 0;
     }
-    const totalBalance = grandTotal - paid;
-    
-    return { subtotal, total, expense: expenseAmount, balance, previousBalance, grandTotal, paid, totalBalance };
-  }, [items, expense, selectedCustomer, paymentStatus, paidAmount]);
+    return computeInvoiceTotals({ subtotal, expense: 0, previousBalance, paid });
+  }, [items, selectedCustomer, paymentStatus, paidAmount]);
 
   const setItem = (idx, patch) => {
     setItems((prev) => prev.map((i, pidx) => (pidx === idx ? { ...i, ...patch } : i)));
@@ -218,7 +209,7 @@ export default function EditPendingSalesPage() {
         dueAt: dueDate ? new Date(dueDate) : null,
         billNumber: billNumber || '',
         box: box || '',
-        expense: Number(expense) || 0,
+        expense: 0,
         paid: totals.paid
       });
       setSuccess('Invoice updated successfully!');
@@ -632,27 +623,10 @@ export default function EditPendingSalesPage() {
               borderRadius: '2px',
               display: 'inline-block'
             }}></span>
-            Expense & Summary
+            Payment & Summary
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={labelStyle}>Expense</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={expense}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
-                      setExpense(value);
-                    }
-                  }}
-                  style={inputStyle}
-                  placeholder="0.00"
-                />
-              </div>
-              
               <div>
                 <label style={labelStyle}>Payment Status *</label>
                 <select 
@@ -739,13 +713,15 @@ export default function EditPendingSalesPage() {
                 <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Subtotal:</div>
                 <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.subtotal)}</div>
               </div>
+              {Math.abs(totals.roundOff || 0) >= 0.005 && (
+                <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
+                  <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Round off:</div>
+                  <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.roundOff)}</div>
+                </div>
+              )}
               <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
-                <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Expense:</div>
-                <div style={{ color: '#fca5a5', fontWeight: '600' }}>{currency(totals.expense)}</div>
-              </div>
-              <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
-                <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Balance:</div>
-                <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.balance)}</div>
+                <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Bill total (today):</div>
+                <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.billAmount)}</div>
               </div>
               <div style={{ padding: '0.75rem', background: 'rgba(251, 191, 36, 0.15)', borderRadius: '8px' }}>
                 <div style={{ color: '#fde047', marginBottom: '0.25rem' }}>Previous Balance:</div>

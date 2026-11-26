@@ -17,6 +17,7 @@ import { usePaginatedInvoices } from '../hooks/usePaginatedInvoices.js';
 import { sortByName } from '../utils/sortByName.js';
 import { productSupplierLabel, stockProductId } from '../utils/productStockLabel.js';
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
+import { invoiceGrandTotal } from '../utils/displayTotals.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
@@ -37,11 +38,10 @@ export default function SalesPage() {
   });
   const [dueDate, setDueDate] = useState(() => {
     const date = new Date();
-    date.setDate(date.getDate() + 30);
+    date.setDate(date.getDate() + 7);
     return date.toISOString().split('T')[0];
   });
   const [billNumber, setBillNumber] = useState('');
-  const [expense, setExpense] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('draft'); // Sales bills are created as drafts
   const [paidAmount, setPaidAmount] = useState('');
   const [items, setItems] = useState([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
@@ -272,7 +272,7 @@ export default function SalesPage() {
     let paid = 0;
     const draft = computeInvoiceTotals({
       subtotal,
-      expense,
+      expense: 0,
       previousBalance,
       paid: 0
     });
@@ -281,8 +281,8 @@ export default function SalesPage() {
     } else if (paymentStatus === 'partial') {
       paid = Number(paidAmount) || 0;
     }
-    return computeInvoiceTotals({ subtotal, expense, previousBalance, paid });
-  }, [items, expense, selectedCustomer, paymentStatus, paidAmount]);
+    return computeInvoiceTotals({ subtotal, expense: 0, previousBalance, paid });
+  }, [items, selectedCustomer, paymentStatus, paidAmount]);
 
   const setItem = (idx, patch) => {
     setItems((prev) => prev.map((i, pidx) => (pidx === idx ? { ...i, ...patch } : i)));
@@ -376,10 +376,9 @@ export default function SalesPage() {
     setSelectedCustomer(null);
     setInvoiceDate(new Date().toISOString().split('T')[0]);
     const newDueDate = new Date();
-    newDueDate.setDate(newDueDate.getDate() + 30);
+    newDueDate.setDate(newDueDate.getDate() + 7);
     setDueDate(newDueDate.toISOString().split('T')[0]);
     setBillNumber('');
-    setExpense('');
     setPaymentStatus('sent');
     setPaidAmount('');
     setItems([blankLineItem()]);
@@ -443,7 +442,7 @@ export default function SalesPage() {
         issuedAt: invoiceDate ? new Date(invoiceDate) : new Date(),
         dueAt: dueDate ? new Date(dueDate) : null,
         billNumber: billNumber || '',
-        expense: Number(expense) || 0,
+        expense: 0,
         paid: isDraft ? 0 : invoiceTotals.paid
       });
       invalidateCache('stocks', 'customers', 'customers-lite');
@@ -816,8 +815,8 @@ export default function SalesPage() {
               Today's Sales ({filteredTodaysInvoices.length})
             </h2>
           </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ margin: 0 }}>
+          <div className="table-scroll-fit">
+            <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Customer</th>
@@ -831,8 +830,7 @@ export default function SalesPage() {
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Entered By</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prev. Balance</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subtotal</th>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Expense</th>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</th>
                 </tr>
@@ -1005,12 +1003,9 @@ export default function SalesPage() {
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right', color: '#cbd5e1', fontSize: '0.9rem' }}>
                       {currency(inv.totals?.subtotal || 0)}
                     </td>
-                    <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right', color: '#fca5a5', fontSize: '0.9rem' }}>
-                      {currency(inv.totals?.expense || inv.expense || 0)}
-                    </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                        {currency(inv.totals?.total || 0)}
+                        {currency(invoiceGrandTotal(inv))}
                       </strong>
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
@@ -1083,8 +1078,8 @@ export default function SalesPage() {
             </p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ margin: 0 }}>
+          <div className="table-scroll-fit">
+            <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Customer</th>
@@ -1098,8 +1093,7 @@ export default function SalesPage() {
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Entered By</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prev. Balance</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subtotal</th>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Expense</th>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</th>
                 </tr>
@@ -1272,12 +1266,9 @@ export default function SalesPage() {
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right', color: '#cbd5e1', fontSize: '0.9rem' }}>
                       {currency(inv.totals?.subtotal || 0)}
                     </td>
-                    <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right', color: '#fca5a5', fontSize: '0.9rem' }}>
-                      {currency(inv.totals?.expense || inv.expense || 0)}
-                    </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                        {currency(inv.totals?.total || 0)}
+                        {currency(invoiceGrandTotal(inv))}
                       </strong>
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
@@ -1763,47 +1754,6 @@ export default function SalesPage() {
                 </button>
               </div>
 
-              {/* Expense Field */}
-              <div style={{
-                background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
-                borderRadius: '16px',
-                padding: '1.5rem',
-                marginBottom: '1.5rem'
-              }}>
-                <h3 style={{ 
-                  margin: '0 0 1rem 0', 
-                  fontSize: '1.25rem', 
-                  fontWeight: '700', 
-                  color: '#f8fafc', 
-                  borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
-                  paddingBottom: '0.75rem'
-                }}>
-                  Expenses
-                </h3>
-                <div>
-                  <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600', color: '#cbd5e1' }}>
-                    Expense Amount
-                  </label>
-                  <input 
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={expense}
-                    onChange={(e) => setExpense(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '0.75rem 1rem',
-                      borderRadius: '10px',
-                      background: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid rgba(226, 232, 240, 0.12)',
-                      color: '#e2e8f0',
-                      fontSize: '0.95rem'
-                    }}
-                  />
-                </div>
-              </div>
-
               {/* Payment Details */}
               <div style={{
                 background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
@@ -1900,10 +1850,6 @@ export default function SalesPage() {
                     <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
                       <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Subtotal:</div>
                       <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(invoiceTotals.subtotal)}</div>
-                    </div>
-                    <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
-                      <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Expense:</div>
-                      <div style={{ color: '#fca5a5', fontWeight: '600' }}>{currency(invoiceTotals.expense)}</div>
                     </div>
                     {Math.abs(invoiceTotals.roundOff) >= 0.005 && (
                       <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>

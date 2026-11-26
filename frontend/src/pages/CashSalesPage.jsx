@@ -15,6 +15,7 @@ import { productSupplierLabel, stockProductId } from '../utils/productStockLabel
 import { isIssuedBeforeBusinessDay, isIssuedOnBusinessDay } from '../utils/businessTimezone.js';
 import { compareByName } from '../utils/sortByName.js';
 import { exportToExcel } from '../utils/excel.js';
+import { invoiceGrandTotal } from '../utils/displayTotals.js';
 import { printPreview } from '../utils/print.js';
 
 export default function CashSalesPage() {
@@ -259,15 +260,24 @@ export default function CashSalesPage() {
     }
   };
 
+  const openBill = (invId) => navigate(invoiceDetailPath(invId));
+
   const renderActions = (inv) => (
     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-      <button type="button" className="btn secondary" onClick={() => navigate(invoiceDetailPath(inv._id))}>
+      <button
+        type="button"
+        className="btn secondary"
+        onClick={(e) => {
+          e.stopPropagation();
+          openBill(inv._id);
+        }}
+      >
         View
       </button>
-      <button type="button" className="btn secondary" onClick={() => startEdit(inv._id)}>
+      <button type="button" className="btn secondary" onClick={(e) => { e.stopPropagation(); startEdit(inv._id); }}>
         Edit
       </button>
-      <button type="button" className="btn secondary" onClick={() => handleDelete(inv._id)} style={{ color: '#fca5a5' }}>
+      <button type="button" className="btn secondary" onClick={(e) => { e.stopPropagation(); handleDelete(inv._id); }} style={{ color: '#fca5a5' }}>
         Delete
       </button>
     </div>
@@ -658,13 +668,13 @@ export default function CashSalesPage() {
             }}></span>
             Today's Cash Sales ({filteredTodaysInvoices.length})
           </h2>
-          <div className="card" style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ margin: 0 }}>
+          <div className="card table-scroll-fit">
+            <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Bill Number</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Date</th>
-                  <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
+                  <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
                 </tr>
@@ -675,8 +685,10 @@ export default function CashSalesPage() {
                     key={inv._id}
                     style={{
                       borderBottom: index < filteredTodaysInvoices.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
-                      transition: 'all 0.2s ease'
+                      transition: 'all 0.2s ease',
+                      cursor: 'pointer'
                     }}
+                    onClick={() => openBill(inv._id)}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
                     }}
@@ -696,7 +708,7 @@ export default function CashSalesPage() {
                     </td>
                     <td style={{ padding: '1rem 1.5rem', textAlign: 'right' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                        {currency(inv.totals?.total || 0)}
+                        {currency(invoiceGrandTotal(inv))}
                       </strong>
                     </td>
                     <td style={{ padding: '1rem 1.5rem', textAlign: 'right', color: '#86efac', fontSize: '0.95rem' }}>
@@ -734,13 +746,13 @@ export default function CashSalesPage() {
             }}></span>
             Old Cash Sales ({filteredOldInvoices.length})
           </h2>
-          <div className="card" style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ margin: 0 }}>
+          <div className="card table-scroll-fit">
+            <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Bill Number</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Date</th>
-                  <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
+                  <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '1rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
                 </tr>
@@ -751,8 +763,10 @@ export default function CashSalesPage() {
                     key={inv._id}
                     style={{
                       borderBottom: index < filteredOldInvoices.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
-                      transition: 'all 0.2s ease'
+                      transition: 'all 0.2s ease',
+                      cursor: 'pointer'
                     }}
+                    onClick={() => openBill(inv._id)}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
                     }}
@@ -772,7 +786,7 @@ export default function CashSalesPage() {
                     </td>
                     <td style={{ padding: '1rem 1.5rem', textAlign: 'right' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                        {currency(inv.totals?.total || 0)}
+                        {currency(invoiceGrandTotal(inv))}
                       </strong>
                     </td>
                     <td style={{ padding: '1rem 1.5rem', textAlign: 'right', color: '#86efac', fontSize: '0.95rem' }}>

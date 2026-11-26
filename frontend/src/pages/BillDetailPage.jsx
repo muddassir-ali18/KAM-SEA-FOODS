@@ -5,6 +5,7 @@ import { printPreview } from '../utils/print.js';
 import { exportToExcel } from '../utils/excel.js';
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import * as XLSX from 'xlsx';
+import BillBrandHeader, { billBrandHeaderHtml } from '../components/BillBrandHeader.jsx';
 
 export default function BillDetailPage() {
   const { id } = useParams();
@@ -66,10 +67,6 @@ export default function BillDetailPage() {
             <tr>
                 <th>Subtotal:</th>
                 <td class="text-right">${currency(fin?.subtotal || 0)}</td>
-              </tr>
-              <tr>
-                <th>Expense:</th>
-                <td class="text-right">${currency(fin?.expense || 0)}</td>
               </tr>
               ${roundOffRow}
               <tr>
@@ -163,7 +160,7 @@ export default function BillDetailPage() {
         </head>
         <body>
           <div class="header">
-            <h1>KAM</h1>
+            ${billBrandHeaderHtml()}
           </div>
           
           <h3>BILL DETAILS</h3>
@@ -268,10 +265,16 @@ export default function BillDetailPage() {
     return new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   };
 
+  const fetchBillPdfBlob = async () => {
+    if (!invoice?._id) return null;
+    const res = await api.get(`/invoices/${invoice._id}/bill-pdf`, { responseType: 'blob' });
+    return res.data;
+  };
+
   const generatePDFFile = () => {
     if (!invoice) return null;
     
-    // Create HTML content for PDF
+    // Legacy HTML fallback (prefer fetchBillPdfBlob for sharing)
     const htmlContent = `
       <!DOCTYPE html>
       <html>
@@ -310,7 +313,7 @@ export default function BillDetailPage() {
         </head>
         <body>
           <div class="header">
-            <h1>KAM</h1>
+            ${billBrandHeaderHtml()}
           </div>
           
           <h3>BILL DETAILS</h3>
@@ -380,9 +383,20 @@ export default function BillDetailPage() {
         
         const excelFile = new File([excelBlob], `Bill_${invoice.billNumber || invoice._id}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         
-        // Generate PDF file (HTML blob for now)
-        const pdfBlob = generatePDFFile();
-        const pdfFile = pdfBlob ? new File([pdfBlob], `Bill_${invoice.billNumber || invoice._id}.html`, { type: 'text/html' }) : null;
+        let pdfBlob = null;
+        try {
+          pdfBlob = await fetchBillPdfBlob();
+        } catch (pdfErr) {
+          console.error('Bill PDF fetch failed, using HTML fallback:', pdfErr);
+          pdfBlob = generatePDFFile();
+        }
+        const pdfFile = pdfBlob
+          ? new File(
+              [pdfBlob],
+              `Bill_${invoice.billNumber || invoice._id}.pdf`,
+              { type: pdfBlob.type || 'application/pdf' }
+            )
+          : null;
         
         // Try Web Share API with files (works on mobile browsers - auto-attaches files)
         if (navigator.share && navigator.canShare) {
@@ -459,7 +473,7 @@ export default function BillDetailPage() {
           const pdfUrl = URL.createObjectURL(pdfBlob);
           const pdfLink = document.createElement('a');
           pdfLink.href = pdfUrl;
-          pdfLink.download = `Bill_${invoice.billNumber || invoice._id}.html`;
+          pdfLink.download = `Bill_${invoice.billNumber || invoice._id}.pdf`;
           document.body.appendChild(pdfLink);
           pdfLink.click();
           document.body.removeChild(pdfLink);
@@ -732,7 +746,7 @@ export default function BillDetailPage() {
           boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
+          <BillBrandHeader />
         </div>
 
         {/* Bill Information - Excel Style Table */}
@@ -899,12 +913,6 @@ export default function BillDetailPage() {
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', width: '50%', color: '#cbd5e1' }}>Subtotal:</td>
                 <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#e2e8f0' }}>
                   {currency(financials?.subtotal || 0)}
-                </td>
-              </tr>
-              <tr>
-                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Expense:</td>
-                <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#fca5a5' }}>
-                  {currency(financials?.expense || 0)}
                 </td>
               </tr>
               {financials && Math.abs(financials.roundOff) >= 0.005 && (

@@ -45,7 +45,11 @@ export const INTENT_PHRASES = {
     'bill create',
     'invoice pannu',
     'bill pannu',
-    'oru invoice'
+    'oru invoice',
+    'bill podu',
+    'invoice podu',
+    'ku invoice',
+    'kku invoice'
   ],
   create_cash_invoice: [
     'cash sale',
@@ -61,7 +65,10 @@ export const INTENT_PHRASES = {
     'payment from',
     'collect',
     'collection pannu',
-    'amount received'
+    'amount received',
+    'vasool',
+    'vangi pannu',
+    'money from'
   ],
   create_customer: [
     'add customer',

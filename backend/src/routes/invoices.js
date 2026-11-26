@@ -171,6 +171,48 @@ router.get('/', async (req, res) => {
   }
 });
 
+router.get('/:id/bill-pdf', async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id)
+      .populate('customerId', 'name contacts manualPreviousBalance')
+      .lean();
+    if (!invoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+
+    const customerRef = invoice.customerId?._id || invoice.customerId;
+    const previousBalanceAtIssue = customerRef
+      ? await getCustomerPreviousBalanceBeforeInvoice(
+          customerRef,
+          invoice.issuedAt,
+          invoice._id
+        )
+      : 0;
+
+    const expense = invoice.totals?.expense ?? invoice.expense ?? 0;
+    const financialSummary = buildInvoiceTotals({
+      items: invoice.items || [],
+      expense,
+      previousBalance:
+        invoice.totals?.previousBalance != null &&
+        invoice.totals.previousBalance !== undefined
+          ? invoice.totals.previousBalance
+          : previousBalanceAtIssue,
+      paid: invoice.totals?.paid ?? 0
+    });
+
+    const { renderInvoiceBillPdf } = await import('../utils/invoiceBillPdf.js');
+    const pdfBuffer = await renderInvoiceBillPdf(invoice, financialSummary);
+    const filename = `Bill_${invoice.billNumber || invoice._id}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(pdfBuffer);
+  } catch (error) {
+    console.error('Error generating bill PDF:', error);
+    res.status(500).json({ message: 'Failed to generate bill PDF' });
+  }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const invoice = await Invoice.findById(req.params.id)

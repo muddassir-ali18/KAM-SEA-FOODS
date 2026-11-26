@@ -928,7 +928,7 @@ export default function CustomersPage() {
             </div>
           </div>
           <div style={{ 
-            overflowX: 'auto', 
+            overflowX: 'hidden', 
             overflowY: 'visible',
             width: '100%',
             background: 'rgba(15, 23, 42, 0.3)'
@@ -1070,7 +1070,7 @@ export default function CustomersPage() {
                       fontSize: '0.8rem', 
                       textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
-                    }}>Total</th>
+                    }}>Grand Total</th>
                     <th style={{ 
                       padding: '0.75rem 1rem', 
                       borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
@@ -1129,11 +1129,21 @@ export default function CustomersPage() {
                       key={c._id}
                       style={{ 
                         borderBottom: index < filteredCustomers.length - 1 ? '1px solid rgba(226, 232, 240, 0.08)' : 'none',
-                        transition: 'all 0.2s ease'
+                        transition: 'all 0.2s ease',
+                        cursor: 'pointer'
+                      }}
+                      onClick={() => loadCustomerDetails(c._id)}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'transparent';
                       }}
                     >
                       <td style={{ padding: '0.75rem 1rem' }}>
-                        <strong style={{ color: '#e2e8f0', fontSize: '0.875rem' }}>{c.name}</strong>
+                        <strong style={{ color: '#e2e8f0', fontSize: '0.875rem' }}>
+                          {c.name}
+                        </strong>
                       </td>
                       <td style={{ padding: '0.75rem 1rem' }}>
                         <span style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>{c.contacts?.email || '-'}</span>
@@ -1210,10 +1220,10 @@ export default function CustomersPage() {
                         padding: '0.75rem 1rem', 
                         textAlign: 'center'
                       }}>
-                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
                           <button 
                             className="btn secondary" 
-                            onClick={() => editCustomer(c)}
+                            onClick={(e) => { e.stopPropagation(); editCustomer(c); }}
                             style={{ 
                               padding: '0.5rem 1rem',
                               fontSize: '0.85rem'
@@ -1223,7 +1233,7 @@ export default function CustomersPage() {
                           </button>
                           <button 
                             className="btn secondary" 
-                            onClick={() => loadCustomerDetails(c._id)}
+                            onClick={(e) => { e.stopPropagation(); loadCustomerDetails(c._id); }}
                             style={{ 
                               padding: '0.5rem 1rem',
                               fontSize: '0.85rem',
@@ -1245,7 +1255,7 @@ export default function CustomersPage() {
                           </button>
                           <button 
                             className="btn secondary" 
-                            onClick={() => remove(c._id)}
+                            onClick={(e) => { e.stopPropagation(); remove(c._id); }}
                             style={{ 
                               padding: '0.5rem 1rem',
                               fontSize: '0.85rem',
@@ -1279,6 +1289,9 @@ export default function CustomersPage() {
       {/* Customer Details Modal */}
       {selectedCustomer && (
         <div 
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="customer-details-title"
           style={{
             position: 'fixed',
             top: 0,
@@ -1300,8 +1313,8 @@ export default function CustomersPage() {
           <div 
             className="card"
             style={{
-              background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-              border: '1px solid rgba(226, 232, 240, 0.1)',
+              background: '#1e293b',
+              border: '1px solid #334155',
               borderRadius: '16px',
               padding: '2rem',
               maxWidth: '900px',
@@ -1347,7 +1360,9 @@ export default function CustomersPage() {
 
             {/* Customer Header */}
             <div style={{ marginBottom: '2rem', paddingRight: '4rem' }}>
-              <h2 style={{ 
+              <h2
+                id="customer-details-title"
+                style={{ 
                 margin: 0, 
                 fontSize: '2rem', 
                 fontWeight: '800', 
@@ -1372,8 +1387,8 @@ export default function CustomersPage() {
               marginBottom: '2rem'
             }}>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
@@ -1383,8 +1398,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
@@ -1394,8 +1409,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
@@ -1405,8 +1420,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
@@ -1422,8 +1437,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
@@ -1441,8 +1456,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
@@ -1460,8 +1475,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem',
                 gridColumn: 'span 2'
@@ -1473,8 +1488,8 @@ export default function CustomersPage() {
               </div>
               {selectedCustomer.notes && (
                 <div style={{
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(226, 232, 240, 0.1)',
+                  background: '#0f172a',
+                  border: '1px solid #334155',
                   borderRadius: '12px',
                   padding: '1.25rem',
                   gridColumn: 'span 2'
@@ -1495,8 +1510,8 @@ export default function CustomersPage() {
               marginBottom: '2rem'
             }}>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem',
                 textAlign: 'center'
@@ -1507,8 +1522,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem',
                 textAlign: 'center'
@@ -1519,8 +1534,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem',
                 textAlign: 'center'
@@ -1531,8 +1546,8 @@ export default function CustomersPage() {
                 </p>
               </div>
               <div style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
+                background: '#0f172a',
+                border: '1px solid #334155',
                 borderRadius: '12px',
                 padding: '1.25rem',
                 textAlign: 'center'
@@ -1589,22 +1604,22 @@ export default function CustomersPage() {
                 <div style={{ 
                   padding: '2rem', 
                   textAlign: 'center', 
-                  background: 'rgba(255, 255, 255, 0.04)',
+                  background: '#0f172a',
                   borderRadius: '12px',
-                  border: '1px solid rgba(226, 232, 240, 0.1)'
+                  border: '1px solid #334155'
                 }}>
                   <p style={{ margin: 0, color: '#94a3b8' }}>No invoices found for this customer.</p>
                 </div>
               ) : (
                 <div style={{ 
-                  background: 'rgba(255, 255, 255, 0.04)',
+                  background: '#0f172a',
                   borderRadius: '12px',
-                  border: '1px solid rgba(226, 232, 240, 0.1)',
+                  border: '1px solid #334155',
                   overflow: 'hidden'
                 }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
-                      <tr style={{ background: 'rgba(255, 255, 255, 0.06)' }}>
+                      <tr style={{ background: '#1e293b' }}>
                         <th style={{ 
                           padding: '1rem', 
                           textAlign: 'left',
@@ -1645,13 +1660,14 @@ export default function CustomersPage() {
                           key={inv._id}
                           style={{ 
                             borderBottom: idx < customerInvoices.slice(0, 10).length - 1 ? '1px solid rgba(226, 232, 240, 0.1)' : 'none',
-                            transition: 'background 0.2s ease'
+                            transition: 'background 0.2s ease',
+                            background: '#1e293b'
                           }}
                           onMouseEnter={(e) => {
-                            e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
+                            e.currentTarget.style.background = '#334155';
                           }}
                           onMouseLeave={(e) => {
-                            e.currentTarget.style.background = 'transparent';
+                            e.currentTarget.style.background = '#1e293b';
                           }}
                         >
                           <td style={{ padding: '0.875rem 1rem', color: '#cbd5e1', fontSize: '0.9rem' }}>

@@ -4,7 +4,10 @@ import { fetchProducts, fetchSuppliers } from '../api/resourceCache.js';
 import { sortByName } from '../utils/sortByName.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
+import { computePurchaseTotals } from '../utils/purchaseFinancials.js';
+import { purchaseGrandTotal } from '../utils/displayTotals.js';
 import { printPreview } from '../utils/print.js';
+import BillBrandHeader from '../components/BillBrandHeader.jsx';
 import * as XLSX from 'xlsx';
 
 export default function PurchasesPage() {
@@ -53,26 +56,30 @@ export default function PurchasesPage() {
   };
 
   const purchaseTotals = useMemo(() => {
-    const subtotal = items.reduce((sum, i) => {
-      const lineTotal = getLineTotal(i);
-      return sum + lineTotal;
-    }, 0);
+    const subtotal = items.reduce((sum, i) => sum + getLineTotal(i), 0);
     const expenseAmount = Number(expense) || 0;
-    const balance = Math.max(subtotal - expenseAmount, 0);
     const previousBalance = selectedSupplier
       ? (Number(selectedSupplier.balance) || Number(selectedSupplier.previousBalance) || 0)
       : 0;
-    const grandTotal = balance + previousBalance;
-    
     let paid = 0;
+    const preview = computePurchaseTotals({
+      subtotal,
+      expense: expenseAmount,
+      previousBalance,
+      paid: 0
+    });
     if (paymentStatus === 'paid') {
-      paid = grandTotal;
+      paid = preview.grandTotal;
     } else if (paymentStatus === 'partial') {
       paid = Number(paidAmount) || 0;
     }
-    const totalBalance = Math.max(grandTotal - paid, 0);
-    
-    return { subtotal, expense: expenseAmount, balance, previousBalance, grandTotal, paid, totalBalance };
+    const totals = computePurchaseTotals({
+      subtotal,
+      expense: expenseAmount,
+      previousBalance,
+      paid
+    });
+    return { ...totals, totalBalance: totals.totalBalance };
   }, [items, expense, selectedSupplier, paymentStatus, paidAmount]);
 
   const setItem = (idx, patch) => {
@@ -722,8 +729,8 @@ export default function PurchasesPage() {
               Today's Purchases ({filteredTodaysPurchases.length})
             </h2>
           </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ margin: 0 }}>
+          <div className="table-scroll-fit">
+            <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Supplier</th>
@@ -733,7 +740,7 @@ export default function PurchasesPage() {
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Payment Status</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subtotal</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Expense</th>
-                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
+                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
@@ -799,7 +806,7 @@ export default function PurchasesPage() {
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                        {currency(p.totals?.total || 0)}
+                        {currency(purchaseGrandTotal(p))}
                       </strong>
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
@@ -881,8 +888,8 @@ export default function PurchasesPage() {
             </p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ margin: 0 }}>
+          <div className="table-scroll-fit">
+            <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Supplier</th>
@@ -892,7 +899,7 @@ export default function PurchasesPage() {
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Payment Status</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subtotal</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Expense</th>
-                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
+                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
@@ -958,7 +965,7 @@ export default function PurchasesPage() {
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                        {currency(p.totals?.total || 0)}
+                        {currency(purchaseGrandTotal(p))}
                       </strong>
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
@@ -1452,7 +1459,7 @@ export default function PurchasesPage() {
               boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
               textAlign: 'center'
             }}>
-              <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
+              <BillBrandHeader style={{ marginBottom: '1rem' }} />
               <div style={{ fontSize: '2rem', fontWeight: '800', color: '#e2e8f0', marginBottom: '0.25rem' }}>A.R.MARINE FOOD</div>
               <div style={{ fontSize: '1rem', color: '#94a3b8', marginBottom: '1rem' }}>(SEA FOOD COMMISSION AGENT)</div>
               <div style={{ fontSize: '0.9rem', color: '#cbd5e1', lineHeight: '1.6' }}>
@@ -1533,7 +1540,7 @@ export default function PurchasesPage() {
               <div style={{ marginBottom: '0.75rem', fontWeight: '700', fontSize: '1rem', color: '#e2e8f0' }}>
                 ITEMS ({selectedPurchase.items?.length || 0})
               </div>
-              <div style={{ overflowX: 'auto' }}>
+              <div className="table-scroll-fit">
                 <table style={{
                   width: '100%',
                   borderCollapse: 'collapse',
@@ -1755,7 +1762,7 @@ export default function PurchasesPage() {
               boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
               textAlign: 'center'
             }}>
-              <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
+              <BillBrandHeader style={{ marginBottom: '1rem' }} />
               <div style={{ fontSize: '2rem', fontWeight: '800', color: '#e2e8f0', marginBottom: '0.25rem' }}>A.R.MARINE FOOD</div>
               <div style={{ fontSize: '1rem', color: '#94a3b8', marginBottom: '1rem' }}>(SEA FOOD COMMISSION AGENT)</div>
               <div style={{ fontSize: '0.9rem', color: '#cbd5e1', lineHeight: '1.6' }}>
@@ -2344,9 +2351,15 @@ export default function PurchasesPage() {
                       <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Expense:</div>
                       <div style={{ color: '#fca5a5', fontWeight: '600' }}>{currency(purchaseTotals.expense)}</div>
                     </div>
+                    {Math.abs(purchaseTotals.roundOff || 0) >= 0.005 && (
+                      <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
+                        <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Round off:</div>
+                        <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(purchaseTotals.roundOff)}</div>
+                      </div>
+                    )}
                     <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
-                      <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Balance:</div>
-                      <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(purchaseTotals.balance)}</div>
+                      <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Bill total (today):</div>
+                      <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(purchaseTotals.billAmount)}</div>
                     </div>
                     <div style={{ padding: '0.75rem', background: 'rgba(251, 191, 36, 0.15)', borderRadius: '8px' }}>
                       <div style={{ color: '#fde047', marginBottom: '0.25rem' }}>Previous Balance:</div>

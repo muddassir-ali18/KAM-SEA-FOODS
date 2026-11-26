@@ -1,11 +1,11 @@
 import {
-  INTENT_PHRASES,
   NAV_TARGETS,
   PAYMENT_CREDIT,
-  normalizeTranscript,
-  expandTamilNumberTokens
+  normalizeTranscript
 } from './lexicon.js';
 import { parseCurrencyAmount, parseLineItems, parsePaymentType } from './currencyQty.js';
+import { prepareTranscriptForNlu, UNICODE_NAME } from './transcriptNormalize.js';
+import { scoreIntents } from './intentScorer.js';
 
 export const WRITE_INTENTS = new Set([
   'create_invoice',
@@ -23,60 +23,31 @@ export const READ_INTENTS = new Set(['search_customer', 'search_invoice', 'searc
 
 /**
  * @param {string} rawTranscript
- * @returns {{ intent: string, confidence: 'high'|'low', raw: string, normalized: string }}
  */
 export function parseIntent(rawTranscript) {
-  const normalized = normalizeTranscript(rawTranscript);
-  const tokens = expandTamilNumberTokens(normalized.split(/\s+/).filter(Boolean));
-  const haystack = tokens.join(' ');
-
-  if (!haystack) {
-    return { intent: 'unknown', confidence: 'low', raw: rawTranscript, normalized };
-  }
-
-  for (const phrase of INTENT_PHRASES.create_cash_invoice) {
-    if (haystack.includes(phrase)) {
-      return { intent: 'create_cash_invoice', confidence: 'high', raw: rawTranscript, normalized };
-    }
-  }
-
-  for (const [intent, phrases] of Object.entries(INTENT_PHRASES)) {
-    if (intent === 'create_cash_invoice') continue;
-    for (const phrase of phrases) {
-      if (haystack.includes(phrase)) {
-        return { intent, confidence: 'high', raw: rawTranscript, normalized };
-      }
-    }
-  }
-
-  if (/\b(customer|bill|invoice|collection|purchase|expense)\b/.test(haystack)) {
-    if (/\b(invoice|bill)\b/.test(haystack) && /\b(for|customer|ku|kku)\b/.test(haystack)) {
-      return { intent: 'create_invoice', confidence: 'low', raw: rawTranscript, normalized };
-    }
-    if (/\bcollection\b/.test(haystack) || (/\breceived\b/.test(haystack) && /\bfrom\b/.test(haystack))) {
-      return { intent: 'create_collection', confidence: 'low', raw: rawTranscript, normalized };
-    }
-  }
-
-  if (INTENT_PHRASES.navigate.some((p) => haystack.startsWith(p) || haystack.includes(p))) {
-    return { intent: 'navigate', confidence: 'low', raw: rawTranscript, normalized };
-  }
-
-  return { intent: 'unknown', confidence: 'low', raw: rawTranscript, normalized };
+  const prepared = prepareTranscriptForNlu(rawTranscript);
+  const scored = scoreIntents(prepared);
+  return {
+    intent: scored.intent,
+    confidence: scored.confidence,
+    raw: rawTranscript,
+    normalized: prepared,
+    score: scored.score
+  };
 }
 
 /**
- * @param {string} normalized
+ * @param {string} prepared normalized haystack
  * @param {string} intent
  */
-export function extractEntities(normalized, intent) {
+export function extractEntities(prepared, intent) {
   const entities = {
     customerName: null,
     supplierName: null,
     productName: null,
     items: [],
     amount: null,
-    paymentType: parsePaymentType(normalized),
+    paymentType: parsePaymentType(prepared),
     paymentMethod: 'cash',
     category: null,
     vendor: null,
@@ -92,62 +63,76 @@ export function extractEntities(normalized, intent) {
     notes: null
   };
 
-  entities.items = parseLineItems(normalized);
+  entities.items = parseLineItems(prepared);
 
-  const forCustomer =
-    normalized.match(/(?:invoice|bill)\s+for\s+([a-z][\w\s.-]{1,30}?)(?:\s+(?:add|with|make|put|and|\d)|$)/i) ||
-    normalized.match(/(?:for|to|customer|party)\s+([a-z][\w\s.-]{1,30}?)(?:\s+(?:add|at|with|make|put|and|\d)|$)/i) ||
-    normalized.match(/(?:collection|received)\s+(?:of\s+)?(?:\d+\s+)?(?:rupees?\s+)?from\s+([a-z][\w\s.-]{1,30}?)(?:\s|$)/i) ||
-    normalized.match(/(?:ku|kku)\s+([a-z][\w\s.-]{1,40}?)(?:\s|$)/i) ||
-    normalized.match(/([a-z][\w\s.-]{2,30}?)\s+ku\s+(?:oru\s+)?(?:invoice|bill)/i);
+  const namePattern = UNICODE_NAME;
 
-  if (forCustomer) {
-    let name = forCustomer[1].trim();
-    name = name.replace(/\b(create|invoice|bill|collection|customer|add|the|a|new)\b/gi, '').trim();
-    if (name.length >= 2) entities.customerName = name;
+  const customerPatterns = [
+    new RegExp(`(?:invoice|bill)\\s+for\\s+(${namePattern})(?=\\s+(?:add|with|and|make|put|\\d|,)|[,.$]|$)`, 'iu'),
+    new RegExp(`(?:for|to)\\s+(${namePattern})(?=\\s+(?:add|and|make|put|\\d)|[,.$]|$)`, 'iu'),
+    new RegExp(`(?:customer|party|kollikkarar)\\s+(${namePattern})(?=\\s|,|$)`, 'iu'),
+    new RegExp(`(?:collection|received|vasool)\\s+(?:of\\s+)?(?:\\d+\\s+)?(?:rupees?\\s+)?from\\s+(${namePattern})(?=\\s|,|$)`, 'iu'),
+    new RegExp(`(${namePattern})\\s+(?:ku|kku)\\s+(?:oru\\s+)?(?:invoice|bill)`, 'iu'),
+    new RegExp(`(?:ku|kku)\\s+(${namePattern})(?=\\s|$)`, 'iu'),
+    new RegExp(`from\\s+(${namePattern})(?=\\s+(?:for|add|collection)|\\s*\\d|$|,|\\.)`, 'iu')
+  ];
+
+  for (const re of customerPatterns) {
+    const m = prepared.match(re);
+    if (m) {
+      let name = sanitizeEntityName(m[1]);
+      if (name.length >= 2) {
+        entities.customerName = name;
+        break;
+      }
+    }
   }
 
-  const supplierMatch = normalized.match(/(?:from supplier|supplier|purchase from)\s+([a-z0-9][\w\s.-]{1,40}?)(?:\s+for|\s+with|\s+\d|$)/i);
-  if (supplierMatch) entities.supplierName = supplierMatch[1].trim();
+  const supplierMatch = prepared.match(
+    new RegExp(`(?:from supplier|supplier|purchase from)\\s+(${namePattern})(?=\\s+for|\\s+with|\\s+\\d|$)`, 'iu')
+  );
+  if (supplierMatch) entities.supplierName = sanitizeEntityName(supplierMatch[1]);
 
-  const expenseMatch = normalized.match(/expense\s+(?:of\s+)?(\d+(?:\.\d+)?)/i);
+  const expenseMatch = prepared.match(/expense\s+(?:of\s+)?(\d+(?:\.\d+)?)/i);
   if (expenseMatch) entities.amount = parseFloat(expenseMatch[1]);
 
-  const collectionMatch = normalized.match(/collection\s+(?:of\s+)?(\d+(?:\.\d+)?)/i);
+  const collectionMatch = prepared.match(/(?:collection|vasool)\s+(?:of\s+)?(\d+(?:\.\d+)?)/i);
   if (collectionMatch) entities.amount = parseFloat(collectionMatch[1]);
 
   if (!entities.amount) {
-    entities.amount = parseCurrencyAmount(normalized);
-  }
-
-  const categoryMatch = normalized.match(/expense\s+(?:of\s+\d+\s+)?(?:rupees?\s+)?(?:for\s+)?([a-z][\w\s-]{2,30}?)(?:\s+of|\s+\d|$)/i);
-  if (categoryMatch && intent === 'create_expense') {
-    entities.category = categoryMatch[1].replace(/\b(rupees|rs|inr)\b/gi, '').trim();
-    entities.vendor = entities.category;
+    entities.amount = parseCurrencyAmount(prepared);
   }
 
   if (intent === 'create_expense') {
-    const forTransport = normalized.match(/for\s+([a-z][\w\s-]{2,30})/i);
-    if (forTransport) entities.vendor = forTransport[1].trim();
+    const categoryMatch = prepared.match(
+      new RegExp(`expense\\s+(?:of\\s+\\d+\\s+)?(?:rupees?\\s+)?(?:for\\s+)?(${namePattern})(?=\\s+of|\\s+\\d|$)`, 'iu')
+    );
+    if (categoryMatch) {
+      entities.category = sanitizeEntityName(categoryMatch[1]);
+      entities.vendor = entities.category;
+    }
+    const forTransport = prepared.match(new RegExp(`for\\s+(${namePattern})(?=\\s|$)`, 'iu'));
+    if (forTransport) entities.vendor = sanitizeEntityName(forTransport[1]);
   }
 
   if (intent === 'create_customer' || intent === 'create_supplier' || intent === 'create_product') {
     const nameMatch =
-      normalized.match(/(?:customer|supplier|product)\s+([a-z][\w\s.-]{2,40})/i) ||
-      normalized.match(/(?:add|create|new)\s+([a-z][\w\s.-]{2,40}?)(?:\s|$)/i);
+      prepared.match(new RegExp(`(?:customer|supplier|product)\\s+(${namePattern})`, 'iu')) ||
+      prepared.match(new RegExp(`(?:add|create|new)\\s+(${namePattern})(?=\\s|$)`, 'iu'));
     if (nameMatch) {
-      const field = intent === 'create_supplier' ? 'supplierName' : intent === 'create_product' ? 'productName' : 'customerName';
-      entities[field] = nameMatch[1].replace(/\b(customer|supplier|product)\b/gi, '').trim();
+      const field =
+        intent === 'create_supplier' ? 'supplierName' : intent === 'create_product' ? 'productName' : 'customerName';
+      entities[field] = sanitizeEntityName(nameMatch[1]);
     }
   }
 
-  if (PAYMENT_CREDIT.some((p) => normalized.includes(p))) {
+  if (PAYMENT_CREDIT.some((p) => prepared.includes(p.replace(/\s+/g, ' ')))) {
     entities.paymentType = 'credit';
   }
 
   if (intent === 'navigate' || intent === 'search_invoice') {
     for (const target of NAV_TARGETS) {
-      if (target.keys.some((k) => normalized.includes(k))) {
+      if (target.keys.some((k) => prepared.includes(k))) {
         entities.navTarget = target.pathKey;
         break;
       }
@@ -156,15 +141,15 @@ export function extractEntities(normalized, intent) {
 
   if (intent === 'search_customer' || intent === 'check_balance') {
     if (!entities.customerName) {
-      const m = normalized.match(/(?:customer|find|search|balance|pending)\s+([a-z][\w\s.-]{2,30})/i);
-      if (m) entities.customerName = m[1].trim();
+      const m = prepared.match(new RegExp(`(?:customer|find|search|balance|pending)\\s+(${namePattern})`, 'iu'));
+      if (m) entities.customerName = sanitizeEntityName(m[1]);
     }
     entities.searchQuery = entities.customerName;
   }
 
   if (intent === 'search_product') {
-    const m = normalized.match(/product\s+([a-z][\w\s.-]{2,30})/i);
-    if (m) entities.productName = m[1].trim();
+    const m = prepared.match(new RegExp(`product\\s+(${namePattern})`, 'iu'));
+    if (m) entities.productName = sanitizeEntityName(m[1]);
     entities.searchQuery = entities.productName;
   }
 
@@ -173,6 +158,14 @@ export function extractEntities(normalized, intent) {
   }
 
   return entities;
+}
+
+function sanitizeEntityName(raw) {
+  return (raw || '')
+    .trim()
+    .replace(/\b(create|invoice|bill|collection|customer|add|the|a|new|oru|pannu|pannunga|please)\b/giu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function parseVoiceCommand(rawTranscript) {

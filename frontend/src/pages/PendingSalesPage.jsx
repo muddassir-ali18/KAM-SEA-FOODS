@@ -7,6 +7,9 @@ import { useServerInvoiceList } from '../hooks/useServerInvoiceList.js';
 import { useNavigate } from 'react-router-dom';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
+import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
+import { invoiceGrandTotal } from '../utils/displayTotals.js';
+import BillBrandHeader from '../components/BillBrandHeader.jsx';
 
 export default function PendingSalesPage() {
   const navigate = useNavigate();
@@ -42,7 +45,6 @@ export default function PendingSalesPage() {
   const [editInvoiceDate, setEditInvoiceDate] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
   const [editBillNumber, setEditBillNumber] = useState('');
-  const [editExpense, setEditExpense] = useState('');
   const [editPaymentStatus, setEditPaymentStatus] = useState('sent');
   const [editPaidAmount, setEditPaidAmount] = useState('');
   const [editItems, setEditItems] = useState([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
@@ -87,7 +89,6 @@ export default function PendingSalesPage() {
       setEditInvoiceDate(editingInvoice.issuedAt ? new Date(editingInvoice.issuedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
       setEditDueDate(editingInvoice.dueAt ? new Date(editingInvoice.dueAt).toISOString().split('T')[0] : '');
       setEditBillNumber(editingInvoice.billNumber || '');
-      setEditExpense(String(editingInvoice.expense || editingInvoice.totals?.expense || 0));
       setEditPaymentStatus(editingInvoice.status || 'sent');
       setEditPaidAmount(String(editingInvoice.totals?.paid || 0));
       
@@ -129,24 +130,17 @@ export default function PendingSalesPage() {
   };
 
   const editTotals = useMemo(() => {
-    const subtotal = editItems.reduce((sum, i) => {
-      const lineTotal = getEditLineTotal(i);
-      return sum + lineTotal;
-    }, 0);
-    const total = subtotal;
-    const expenseAmount = Number(editExpense) || 0;
-    const balance = Math.max(total - expenseAmount, 0);
+    const subtotal = editItems.reduce((sum, i) => sum + getEditLineTotal(i), 0);
     const previousBalance = editSelectedCustomer?.previousBalance ?? 0;
-    const grandTotal = balance + previousBalance;
     let paid = 0;
+    const preview = computeInvoiceTotals({ subtotal, expense: 0, previousBalance, paid: 0 });
     if (editPaymentStatus === 'paid') {
-      paid = grandTotal;
+      paid = preview.grandTotal;
     } else if (editPaymentStatus === 'partial') {
       paid = Number(editPaidAmount) || 0;
     }
-    const totalBalance = grandTotal - paid;
-    return { subtotal, total, expense: expenseAmount, balance, previousBalance, grandTotal, paid, totalBalance };
-  }, [editItems, editExpense, editSelectedCustomer, editPaymentStatus, editPaidAmount]);
+    return computeInvoiceTotals({ subtotal, expense: 0, previousBalance, paid });
+  }, [editItems, editSelectedCustomer, editPaymentStatus, editPaidAmount]);
 
   const setEditItem = (idx, patch) => {
     setEditItems((prev) => prev.map((i, pidx) => (pidx === idx ? { ...i, ...patch } : i)));
@@ -204,7 +198,6 @@ export default function PendingSalesPage() {
     setEditInvoiceDate('');
     setEditDueDate('');
     setEditBillNumber('');
-    setEditExpense('');
     setEditPaymentStatus('sent');
     setEditPaidAmount('');
     setEditItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
@@ -252,7 +245,7 @@ export default function PendingSalesPage() {
         issuedAt: editInvoiceDate ? new Date(editInvoiceDate) : new Date(),
         dueAt: editDueDate ? new Date(editDueDate) : null,
         billNumber: editBillNumber || '',
-        expense: Number(editExpense) || 0,
+        expense: 0,
         paid: editTotals.paid
       });
       
@@ -532,14 +525,14 @@ export default function PendingSalesPage() {
             </p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll-fit">
             <table className="table" style={{ margin: 0 }}>
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Customer</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Bill Number</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Issued</th>
-                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</th>
+                  <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Paid</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</th>
                   <th style={{ padding: '1.25rem 1.5rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status</th>
@@ -590,7 +583,7 @@ export default function PendingSalesPage() {
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
-                        {currency(inv.totals?.total || 0)}
+                        {currency(invoiceGrandTotal(inv))}
                       </strong>
                     </td>
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right', color: '#86efac', fontSize: '0.95rem' }}>
@@ -770,7 +763,7 @@ export default function PendingSalesPage() {
               boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
               textAlign: 'center'
             }}>
-              <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
+              <BillBrandHeader />
             </div>
 
             {/* Bill Information - Excel Style Table */}
@@ -857,7 +850,7 @@ export default function PendingSalesPage() {
               <div style={{ marginBottom: '0.75rem', fontWeight: '700', fontSize: '1rem', color: '#e2e8f0' }}>
                 ITEMS ({selectedInvoice.items?.length || 0})
               </div>
-              <div style={{ overflowX: 'auto' }}>
+              <div className="table-scroll-fit">
                 <table style={{
                   width: '100%',
                   borderCollapse: 'collapse',
@@ -932,21 +925,15 @@ export default function PendingSalesPage() {
                     </td>
                   </tr>
                   <tr>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Expense:</td>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#fca5a5' }}>
-                      {currency(selectedInvoice.totals?.expense || selectedInvoice.expense || 0)}
-                    </td>
-                  </tr>
-                  <tr>
                     <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '600', background: 'rgba(15, 23, 42, 0.6)', color: '#cbd5e1' }}>Previous Balance:</td>
                     <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '600', color: '#fde047' }}>
                       {currency(selectedInvoice.customerId?.previousBalance || 0)}
                     </td>
                   </tr>
                   <tr style={{ background: 'rgba(34, 211, 238, 0.2)', borderTop: '2px solid rgba(226, 232, 240, 0.3)', borderBottom: '2px solid rgba(226, 232, 240, 0.3)' }}>
-                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>Total:</td>
+                    <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>Grand Total:</td>
                     <td style={{ padding: '0.75rem', border: '1px solid rgba(226, 232, 240, 0.3)', textAlign: 'right', fontFamily: 'monospace', fontWeight: '700', fontSize: '1.1rem', color: '#e2e8f0' }}>
-                      {currency((selectedInvoice.totals?.total || 0) + (selectedInvoice.customerId?.previousBalance || 0))}
+                      {currency(invoiceGrandTotal(selectedInvoice))}
                     </td>
                   </tr>
                   <tr>
@@ -1474,61 +1461,6 @@ export default function PendingSalesPage() {
                 ))}
               </div>
 
-              {/* Expense and Notes */}
-              <div style={{
-                background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(226, 232, 240, 0.1)',
-                borderRadius: '16px',
-                padding: '1.5rem',
-                marginBottom: '1.5rem'
-              }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600', color: '#cbd5e1' }}>
-                      Expense
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={editExpense}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        if (value === '' || /^\d*\.?\d*$/.test(value)) {
-                          setEditExpense(value);
-                        }
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '0.75rem 1rem',
-                        borderRadius: '10px',
-                        background: 'rgba(255, 255, 255, 0.06)',
-                        border: '1px solid rgba(226, 232, 240, 0.12)',
-                        color: '#e2e8f0',
-                        fontSize: '0.95rem'
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: '600', color: '#cbd5e1' }}>
-                      Notes
-                    </label>
-                    <input
-                      type="text"
-                      value=""
-                      readOnly
-                      style={{
-                        width: '100%',
-                        padding: '0.75rem 1rem',
-                        borderRadius: '10px',
-                        background: 'rgba(255, 255, 255, 0.06)',
-                        border: '1px solid rgba(226, 232, 240, 0.12)',
-                        color: '#e2e8f0',
-                        fontSize: '0.95rem'
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
 
               {/* Submit Button */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>

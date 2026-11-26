@@ -3,7 +3,13 @@
  * Does not store raw audio.
  */
 
-export function createBrowserSpeechAdapter({ language = 'en-IN', onResult, onError, onEnd } = {}) {
+export function createBrowserSpeechAdapter({
+  language = 'en-IN',
+  onResult,
+  onError,
+  onEnd,
+  continuousSession = true
+} = {}) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
     return {
@@ -41,7 +47,9 @@ export function createBrowserSpeechAdapter({ language = 'en-IN', onResult, onErr
     if (code === 'not-allowed' || code === 'service-not-allowed') {
       message = 'Microphone permission denied. Use typed commands or allow microphone access.';
     } else if (code === 'no-speech') {
-      message = 'No speech detected. Try again or type your command.';
+      message = 'No speech detected yet. Keep speaking, or type your command.';
+      onError?.({ code, message, recoverable: true });
+      return;
     } else if (code === 'network') {
       message = 'Network error during speech recognition. Try typed commands.';
     } else if (code === 'aborted') {
@@ -51,11 +59,15 @@ export function createBrowserSpeechAdapter({ language = 'en-IN', onResult, onErr
   };
 
   recognition.onend = () => {
-    if (!stopped) {
-      onEnd?.({ userStopped: false });
-    } else {
-      onEnd?.({ userStopped: true });
+    if (!stopped && continuousSession) {
+      try {
+        recognition.start();
+        return;
+      } catch {
+        /* fall through to onEnd */
+      }
     }
+    onEnd?.({ userStopped: stopped });
   };
 
   return {

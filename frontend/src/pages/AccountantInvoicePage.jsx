@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { invalidateInvoiceCaches } from '../api/resourceCache.js';
-import InvoiceTablePagination from '../components/InvoiceTablePagination.jsx';
-import { TableSkeleton } from '../components/LoadingSkeletons.jsx';
-import { useServerInvoiceList } from '../hooks/useServerInvoiceList.js';
+import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 
 export default function AccountantInvoicePage() {
   const navigate = useNavigate();
@@ -19,12 +17,11 @@ export default function AccountantInvoicePage() {
   });
   const [dueDate, setDueDate] = useState(() => {
     const date = new Date();
-    date.setDate(date.getDate() + 30);
+    date.setDate(date.getDate() + 7);
     return date.toISOString().split('T')[0];
   });
   const [billNumber, setBillNumber] = useState('');
   const [box, setBox] = useState('');
-  const [expense, setExpense] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('sent');
   const [paidAmount, setPaidAmount] = useState('');
   const [items, setItems] = useState([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
@@ -32,21 +29,6 @@ export default function AccountantInvoicePage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [page, setPage] = useState(1);
-  const [searchTerm, setSearchTerm] = useState('');
-  const pageSize = 50;
-  const listBaseQuery = useMemo(() => ({ customerType: 'credit' }), []);
-  const {
-    invoices: pagedInvoices,
-    meta: listMeta,
-    loading: listLoading,
-    reload: reloadList
-  } = useServerInvoiceList({
-    baseQuery: listBaseQuery,
-    page,
-    limit: pageSize,
-    searchTerm
-  });
   const [editingId, setEditingId] = useState(null);
 
   const currency = (amount = 0) => {
@@ -58,21 +40,16 @@ export default function AccountantInvoicePage() {
     setCustomerId('');
     setBillNumber('');
     setBox('');
-    setExpense('');
     setPaymentStatus('sent');
     setPaidAmount('');
     setItems([{ productId: '', description: '', qty: '', price: '', lineTotal: '', stockId: '', purchaseId: '' }]);
     setInvoiceDate(new Date().toISOString().split('T')[0]);
     const newDueDate = new Date();
-    newDueDate.setDate(newDueDate.getDate() + 30);
+    newDueDate.setDate(newDueDate.getDate() + 7);
     setDueDate(newDueDate.toISOString().split('T')[0]);
     setError('');
     setSuccess('');
   };
-
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -121,27 +98,27 @@ export default function AccountantInvoicePage() {
   };
 
   const totals = useMemo(() => {
-    const subtotal = items.reduce((sum, i) => {
-      // Use line total if set, otherwise calculate from qty * price
-      const lineTotal = getLineTotal(i);
-      return sum + lineTotal;
-    }, 0);
-    const total = subtotal; // Total before expenses
-    const expenseAmount = Number(expense) || 0;
-    const balance = Math.max(total - expenseAmount, 0); // Balance after expenses
+    const subtotal = items.reduce((sum, i) => sum + getLineTotal(i), 0);
     const previousBalance = selectedCustomer?.previousBalance ?? 0;
-    const grandTotal = balance + previousBalance; // Total including previous balance
-    // Calculate paid amount based on payment status
     let paid = 0;
+    const draft = computeInvoiceTotals({
+      subtotal,
+      expense: 0,
+      previousBalance,
+      paid: 0
+    });
     if (paymentStatus === 'paid') {
-      paid = grandTotal;
+      paid = draft.grandTotal;
     } else if (paymentStatus === 'partial') {
       paid = Number(paidAmount) || 0;
     }
-    const totalBalance = grandTotal - paid; // Final balance
-    
-    return { subtotal, total, expense: expenseAmount, balance, previousBalance, grandTotal, paid, totalBalance };
-  }, [items, expense, selectedCustomer, paymentStatus, paidAmount]);
+    return computeInvoiceTotals({
+      subtotal,
+      expense: 0,
+      previousBalance,
+      paid
+    });
+  }, [items, selectedCustomer, paymentStatus, paidAmount]);
 
   const setItem = (idx, patch) => {
     setItems((prev) => prev.map((i, pidx) => (pidx === idx ? { ...i, ...patch } : i)));
@@ -237,7 +214,7 @@ export default function AccountantInvoicePage() {
         dueAt: dueDate ? new Date(dueDate) : null,
         billNumber: billNumber || '',
         box: box || '',
-        expense: Number(expense) || 0,
+        expense: 0,
         paid: hasMissingQty ? 0 : totals.paid
       };
 
@@ -253,7 +230,6 @@ export default function AccountantInvoicePage() {
 
       resetForm();
       invalidateInvoiceCaches();
-      await reloadList();
     } catch (err) {
       setError(err.response?.data?.message || (editingId ? 'Failed to update invoice' : 'Failed to create invoice'));
       setLoading(false);
@@ -278,7 +254,6 @@ export default function AccountantInvoicePage() {
       setDueDate(invoice.dueAt ? new Date(invoice.dueAt).toISOString().split('T')[0] : '');
       setBillNumber(invoice.billNumber || '');
       setBox(invoice.box || '');
-      setExpense(String(invoice.expense || invoice.totals?.expense || 0));
       setPaymentStatus(invoice.status || 'sent');
       setPaidAmount(String(invoice.totals?.paid || 0));
       setItems(
@@ -297,19 +272,6 @@ export default function AccountantInvoicePage() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load invoice for editing');
-    }
-  };
-
-  const handleDelete = async (invoiceId) => {
-    if (!window.confirm('Delete this sales entry? This cannot be undone.')) return;
-    try {
-      await api.delete(`/invoices/${invoiceId}`);
-      if (editingId === invoiceId) resetForm();
-      invalidateInvoiceCaches();
-      await reloadList();
-      setSuccess('Invoice deleted successfully.');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete invoice');
     }
   };
 
@@ -480,18 +442,6 @@ export default function AccountantInvoicePage() {
               }}></span>
               Invoice Items
             </h2>
-            <button 
-              type="button" 
-              className="btn secondary" 
-              onClick={addItem}
-              style={{ 
-                padding: '0.75rem 1.5rem', 
-                fontSize: '0.95rem',
-                transition: 'all 0.2s'
-              }}
-            >
-              + Add Item
-            </button>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -650,10 +600,27 @@ export default function AccountantInvoicePage() {
                 </div>
               </div>
             ))}
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={addItem}
+              style={{
+                width: '100%',
+                marginTop: '0.5rem',
+                padding: '0.75rem 1rem',
+                fontSize: '0.95rem',
+                fontWeight: '600',
+                border: '1px dashed rgba(34, 211, 238, 0.45)',
+                background: 'rgba(34, 211, 238, 0.08)',
+                color: '#22d3ee'
+              }}
+            >
+              + Add Item
+            </button>
           </div>
         </div>
 
-        {/* Expense Field */}
+        {/* Payment & summary */}
         <div style={cardStyle}>
           <h2 style={{ 
             margin: '0 0 1.5rem 0',
@@ -673,27 +640,10 @@ export default function AccountantInvoicePage() {
               borderRadius: '2px',
               display: 'inline-block'
             }}></span>
-            Expense & Summary
+            Payment & Summary
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={labelStyle}>Expense</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={expense}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === '' || /^\d*\.?\d*$/.test(value)) {
-                      setExpense(value);
-                    }
-                  }}
-                  style={inputStyle}
-                  placeholder="0.00"
-                />
-              </div>
-              
               {/* Payment Status */}
               <div>
                 <label style={labelStyle}>Payment Status *</label>
@@ -782,13 +732,15 @@ export default function AccountantInvoicePage() {
                 <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Subtotal:</div>
                 <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.subtotal)}</div>
               </div>
+              {Math.abs(totals.roundOff || 0) >= 0.005 && (
+                <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
+                  <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Round off:</div>
+                  <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.roundOff)}</div>
+                </div>
+              )}
               <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
-                <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Expense:</div>
-                <div style={{ color: '#fca5a5', fontWeight: '600' }}>{currency(totals.expense)}</div>
-              </div>
-              <div style={{ padding: '0.75rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px' }}>
-                <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Balance:</div>
-                <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.balance)}</div>
+                <div style={{ color: '#cbd5e1', marginBottom: '0.25rem' }}>Bill total (today):</div>
+                <div style={{ color: '#e2e8f0', fontWeight: '600' }}>{currency(totals.billAmount)}</div>
               </div>
               <div style={{ padding: '0.75rem', background: 'rgba(251, 191, 36, 0.15)', borderRadius: '8px' }}>
                 <div style={{ color: '#fde047', marginBottom: '0.25rem' }}>Previous Balance:</div>
@@ -836,66 +788,6 @@ export default function AccountantInvoicePage() {
           </button>
         </div>
       </form>
-
-      <div style={cardStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: '#f8fafc' }}>Sales Entries</h2>
-          <input
-            type="text"
-            placeholder="Search by customer, bill no..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ ...inputStyle, maxWidth: '320px' }}
-          />
-        </div>
-        {listLoading ? (
-          <TableSkeleton rows={6} />
-        ) : (listMeta?.total ?? 0) === 0 ? (
-          <p style={{ color: '#94a3b8', margin: 0 }}>No sales entries found.</p>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ margin: 0, width: '100%' }}>
-              <thead>
-                <tr>
-                  <th>Bill No</th>
-                  <th>Customer</th>
-                  <th>Date</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagedInvoices.map((inv) => (
-                  <tr key={inv._id}>
-                    <td>{inv.billNumber || `#${inv._id.slice(-6)}`}</td>
-                    <td>{inv.customerId?.name || '—'}</td>
-                    <td>{inv.issuedAt ? new Date(inv.issuedAt).toLocaleDateString('en-IN') : '—'}</td>
-                    <td>{currency(inv.totals?.total || 0)}</td>
-                    <td>{inv.status || 'draft'}</td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn secondary" onClick={() => navigate(`/accountant/invoices/${inv._id}`)}>
-                          View
-                        </button>
-                        {!inv.isFinalized && (
-                          <button type="button" className="btn secondary" onClick={() => startEdit(inv._id)}>
-                            Edit
-                          </button>
-                        )}
-                        <button type="button" className="btn secondary" onClick={() => handleDelete(inv._id)} style={{ color: '#fca5a5' }}>
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {!listLoading && <InvoiceTablePagination meta={listMeta} onPageChange={setPage} />}
-      </div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import InvoiceTablePagination from '../components/InvoiceTablePagination.jsx';
 import { TableSkeleton } from '../components/LoadingSkeletons.jsx';
 import { DEFAULT_INVOICE_PAGE_SIZE } from '../api/resourceCache.js';
 import { usePaginatedInvoices } from '../hooks/usePaginatedInvoices.js';
+import SalesEntriesTable from '../components/SalesEntriesTable.jsx';
 
 export default function AccountantDashboardPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -160,6 +161,7 @@ export default function AccountantDashboardPage() {
             serverPaginated={!meta?.clientFiltered}
           />
           <InvoiceTablePagination meta={meta} onPageChange={setPage} disabled={loading} />
+          <SalesEntriesTable title="Credit Sales Entries" invoiceLinkPrefix="/accountant/invoices" showEditActions={false} />
         </>
       )}
     </div>

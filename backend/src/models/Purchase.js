@@ -38,7 +38,10 @@ const purchaseSchema = new mongoose.Schema(
     totals: {
       subtotal: { type: Number, default: 0 },
       expense: { type: Number, default: 0 },
+      billAmount: { type: Number, default: 0 },
+      roundOff: { type: Number, default: 0 },
       total: { type: Number, default: 0 },
+      grandTotal: { type: Number, default: 0 },
       paid: { type: Number, default: 0 },
       balance: { type: Number, default: 0 }
     }

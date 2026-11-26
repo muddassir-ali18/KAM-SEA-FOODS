@@ -901,7 +901,7 @@ export default function CollectionsPage() {
             </div>
           </div>
           <div style={{ 
-            overflowX: 'auto', 
+            overflowX: 'hidden', 
             overflowY: 'visible',
             width: '100%',
             background: 'rgba(15, 23, 42, 0.3)'

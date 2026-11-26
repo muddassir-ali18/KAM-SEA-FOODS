@@ -153,8 +153,7 @@ router.post('/', async (req, res) => {
   const Supplier = (await import('../models/Supplier.js')).default;
   const supplier = await Supplier.findOne({ name: value.supplier });
   const previousBalance = supplier?.previousBalance || 0;
-  const total = subtotal + expenseAmount;
-  const grandTotal = total + previousBalance;
+  const { buildPurchaseTotals } = await import('../utils/purchaseFinancials.js');
   
   // Handle payment status and paid amount
   // If qty is missing, always set to pending
@@ -164,14 +163,24 @@ router.post('/', async (req, res) => {
   }
   
   let paid = 0;
+  const preview = buildPurchaseTotals({
+    subtotal,
+    expense: expenseAmount,
+    previousBalance,
+    paid: 0
+  });
   if (paymentStatus === 'paid') {
-    paid = grandTotal;
+    paid = preview.grandTotal;
   } else if (paymentStatus === 'partial') {
     paid = value.totals?.paid || 0;
   }
   
-  const balance = Math.max(grandTotal - paid, 0);
-  const totals = { subtotal, expense: expenseAmount, total, paid, balance };
+  const totals = buildPurchaseTotals({
+    subtotal,
+    expense: expenseAmount,
+    previousBalance,
+    paid
+  });
   
   const purchase = await Purchase.create({ ...value, paymentStatus, totals });
 
@@ -242,21 +251,30 @@ router.put('/:id', async (req, res) => {
   const subtotal = value.items.reduce((sum, i) => sum + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
   const expenseAmount = value.expense !== undefined ? (value.expense || 0) : (existingPurchase.totals?.expense || 0);
   const previousBalance = existingPurchase.supplier ? (await (await import('../models/Supplier.js')).default.findOne({ name: existingPurchase.supplier }))?.previousBalance || 0 : 0;
-  const total = subtotal + expenseAmount;
-  const grandTotal = total + previousBalance;
+  const { buildPurchaseTotals } = await import('../utils/purchaseFinancials.js');
   
   // Handle payment status and paid amount
   let paid = 0;
+  const preview = buildPurchaseTotals({
+    subtotal,
+    expense: expenseAmount,
+    previousBalance,
+    paid: 0
+  });
   if (value.paymentStatus === 'paid') {
-    paid = grandTotal;
+    paid = preview.grandTotal;
   } else if (value.paymentStatus === 'partial') {
     paid = value.totals?.paid || existingPurchase.totals?.paid || 0;
   } else {
     paid = existingPurchase.totals?.paid || 0;
   }
   
-  const balance = Math.max(grandTotal - paid, 0);
-  const totals = { subtotal, expense: expenseAmount, total, paid, balance };
+  const totals = buildPurchaseTotals({
+    subtotal,
+    expense: expenseAmount,
+    previousBalance,
+    paid
+  });
   
   const previousPaid = existingPurchase.totals?.paid || 0;
   const newPaid = paid;

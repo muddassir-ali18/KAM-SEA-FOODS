@@ -6,8 +6,8 @@
 import { createBrowserSpeechAdapter } from './browserSpeechAdapter.js';
 
 export const SPEECH_LANGUAGES = [
-  { code: 'en-IN', label: 'English (India)' },
-  { code: 'ta-IN', label: 'Tamil (India)' }
+  { code: 'en-IN', label: 'English / Tanglish (recommended)' },
+  { code: 'ta-IN', label: 'Tamil speech (ta-IN)' }
 ];
 
 export function isSpeechRecognitionSupported() {

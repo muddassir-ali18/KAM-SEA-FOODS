@@ -14,6 +14,7 @@ export default function ExpensesPage() {
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
   const fileInputRef = useRef(null);
 
   const load = async () => {
@@ -252,6 +253,16 @@ export default function ExpensesPage() {
   // Calculate all time expense total
   const allTimeExpenseTotal = expenses.reduce((sum, exp) => sum + (exp.amount || 0), 0);
 
+  const filteredExpenses = expenses.filter((exp) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      (exp.category || '').toLowerCase().includes(q) ||
+      (exp.vendor || '').toLowerCase().includes(q) ||
+      (exp.notes || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       {/* Header Section */}
@@ -405,16 +416,28 @@ export default function ExpensesPage() {
         </div>
       </div>
 
-      <div style={{ 
-        display: 'grid', 
-        gridTemplateColumns: '350px 1fr', 
-        gap: '2rem', 
-        alignItems: 'start'
-      }}>
-        {/* Left: Add Expense Form */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <input
+          type="text"
+          placeholder="Search expenses by category, vendor, or notes..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          style={{
+            width: '100%',
+            maxWidth: '480px',
+            padding: '0.75rem 1rem',
+            borderRadius: '10px',
+            background: 'rgba(255, 255, 255, 0.06)',
+            border: '1px solid rgba(226, 232, 240, 0.12)',
+            color: '#e2e8f0',
+            fontSize: '0.95rem'
+          }}
+        />
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', alignItems: 'stretch' }}>
         <div className="card" style={{ 
-          position: 'sticky', 
-          top: '1.5rem', 
+          order: 2,
           height: 'fit-content',
           background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
           border: '1px solid rgba(226, 232, 240, 0.1)',
@@ -620,8 +643,9 @@ export default function ExpensesPage() {
           </form>
         </div>
 
-        {/* Right: Expenses Table */}
-        <div className="card" style={{ 
+        {/* Expenses Table */}
+        <div className="card table-scroll-fit" style={{ 
+          order: 1,
           padding: 0,
           background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
           border: '1px solid rgba(226, 232, 240, 0.1)',
@@ -813,7 +837,7 @@ export default function ExpensesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {expenses.map((ex, index) => (
+                  {filteredExpenses.map((ex, index) => (
                     <tr 
                       key={ex._id} 
                       style={{ 

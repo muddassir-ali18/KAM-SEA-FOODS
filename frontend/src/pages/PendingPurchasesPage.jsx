@@ -489,7 +489,7 @@ export default function PendingPurchasesPage() {
             </p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll-fit">
             <table className="table">
               <thead>
                 <tr>
@@ -790,7 +790,7 @@ export default function PendingPurchasesPage() {
               <div style={{ marginBottom: '0.75rem', fontWeight: '700', fontSize: '1rem', color: '#e2e8f0' }}>
                 ITEMS ({selectedPurchase.items?.length || 0})
               </div>
-              <div style={{ overflowX: 'auto' }}>
+              <div className="table-scroll-fit">
                 <table style={{
                   width: '100%',
                   borderCollapse: 'collapse',

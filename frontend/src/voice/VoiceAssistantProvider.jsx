@@ -225,7 +225,11 @@ export function VoiceAssistantProvider({ children }) {
           setInterim('');
         }
       },
-      onError: ({ code, message }) => {
+      onError: ({ code, message, recoverable }) => {
+        if (recoverable && code === 'no-speech') {
+          setErrorMessage(message);
+          return;
+        }
         if (code === 'not-allowed' || code === 'service-not-allowed') {
           setVoiceState(STATES.permission_denied);
         }
@@ -233,13 +237,15 @@ export function VoiceAssistantProvider({ children }) {
         setVoiceState(STATES.error);
         listeningRef.current = false;
       },
-      onEnd: () => {
-        if (listeningRef.current) {
+      onEnd: ({ userStopped }) => {
+        if (!listeningRef.current) return;
+        if (userStopped) {
           listeningRef.current = false;
           setVoiceState(STATES.processing);
           processTranscript(accumulated || transcript);
         }
-      }
+      },
+      continuousSession: true
     });
 
     setVoiceState(STATES.listening);

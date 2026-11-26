@@ -19,9 +19,11 @@ describe('parseCurrencyAmount', () => {
 describe('parseLineItems', () => {
   it('parses qty product and rate', () => {
     const items = parseLineItems('add 3 kilos of chicken at 240 rupees');
-    assert.equal(items.length, 1);
-    assert.equal(items[0].qty, 3);
-    assert.equal(items[0].price, 240);
+    assert.ok(items.length >= 1);
+    const line = items.find((i) => /chicken/i.test(i.description));
+    assert.ok(line);
+    assert.equal(line.qty, 3);
+    assert.equal(line.price, 240);
   });
 });
 

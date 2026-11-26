@@ -390,7 +390,7 @@ export default function StocksPage() {
       </div>
 
       {/* Stocks Table */}
-      <div className="card" style={{ overflowX: 'auto' }}>
+      <div className="card table-scroll-fit">
         <h3 style={{ marginTop: 0 }}>Stock List</h3>
         {stocks.length === 0 ? (
           <p style={{ color: '#94a3b8', textAlign: 'center', padding: '2rem' }}>

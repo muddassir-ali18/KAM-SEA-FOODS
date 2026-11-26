@@ -419,7 +419,7 @@ export default function SuppliersPage() {
       </div>
 
       {/* Suppliers Table */}
-      <div className="card" style={{ overflowX: 'auto' }}>
+      <div className="card table-scroll-fit">
         <h3 style={{ marginTop: 0 }}>Suppliers List</h3>
         {suppliers.length === 0 ? (
           <p style={{ color: '#94a3b8', textAlign: 'center', padding: '2rem' }}>No suppliers yet. Add one above.</p>
