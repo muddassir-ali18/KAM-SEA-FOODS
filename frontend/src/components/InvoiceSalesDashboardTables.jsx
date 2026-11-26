@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth.jsx';
 import { invoiceGrandTotal } from '../utils/displayTotals.js';
 
 function InvoiceSalesDashboardTables({
@@ -10,6 +11,12 @@ function InvoiceSalesDashboardTables({
   serverPaginated = false,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const showEnteredByColumn =
+    Boolean(showEnteredBy) &&
+    user?.role === 'admin' &&
+    !location.pathname.startsWith('/accountant');
 
   const currency = (amount = 0) =>
     Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
@@ -103,15 +110,15 @@ function InvoiceSalesDashboardTables({
             <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', left: 0, zIndex: 5, background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.7) 100%)', minWidth: '150px' }}>Customer</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', left: 0, zIndex: 5, background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.7) 100%)', minWidth: '150px', boxShadow: '4px 0 6px -2px rgba(0, 0, 0, 0.35)' }}>Customer</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '200px' }}>Products</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>B.NO</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>Status</th>
-                  <th className="hide-narrow" style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SMS</th>
-                  <th className="hide-narrow" style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>WhatsApp</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '90px' }}>SMS</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '90px' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Due Date</th>
-                  {showEnteredBy && (
+                  {showEnteredByColumn && (
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
                   )}
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Prev. Balance</th>
@@ -139,7 +146,7 @@ function InvoiceSalesDashboardTables({
                       navigate(`${invoiceLinkBase}/${inv._id}`);
                     }}
                   >
-                    <td style={{ padding: '0.75rem 1rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                    <td style={{ padding: '0.75rem 1rem', position: 'sticky', left: 0, zIndex: 4, background: '#1e293b', boxShadow: '4px 0 6px -2px rgba(0, 0, 0, 0.35)' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
                         {inv.customerId?.name || 'Unknown Customer'}
                       </strong>
@@ -175,7 +182,7 @@ function InvoiceSalesDashboardTables({
                         <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No items</span>
                       )}
                     </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
                       {inv.billNumber || '-'}
                     </td>
                     <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
@@ -265,7 +272,7 @@ function InvoiceSalesDashboardTables({
                         day: 'numeric' 
                       }) : '-'}
                     </td>
-                    {showEnteredBy && (
+                    {showEnteredByColumn && (
                     <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
                       <span style={{
                         display: 'inline-block',
@@ -365,15 +372,15 @@ function InvoiceSalesDashboardTables({
             <table className="table table-fit">
               <thead>
                 <tr style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
-                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', left: 0, zIndex: 5, background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.7) 100%)', minWidth: '150px' }}>Customer</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', left: 0, zIndex: 5, background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.7) 100%)', minWidth: '150px', boxShadow: '4px 0 6px -2px rgba(0, 0, 0, 0.35)' }}>Customer</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '200px' }}>Products</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '80px' }}>B.NO</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '100px' }}>Status</th>
-                  <th className="hide-narrow" style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SMS</th>
-                  <th className="hide-narrow" style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>WhatsApp</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '90px' }}>SMS</th>
+                  <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '90px' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Issued</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Due Date</th>
-                  {showEnteredBy && (
+                  {showEnteredByColumn && (
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '150px' }}>Entered By</th>
                   )}
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: '120px' }}>Prev. Balance</th>
@@ -401,7 +408,7 @@ function InvoiceSalesDashboardTables({
                       navigate(`${invoiceLinkBase}/${inv._id}`);
                     }}
                   >
-                    <td style={{ padding: '0.75rem 1rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                    <td style={{ padding: '0.75rem 1rem', position: 'sticky', left: 0, zIndex: 4, background: '#1e293b', boxShadow: '4px 0 6px -2px rgba(0, 0, 0, 0.35)' }}>
                       <strong style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
                         {inv.customerId?.name || 'Unknown Customer'}
                       </strong>
@@ -437,7 +444,7 @@ function InvoiceSalesDashboardTables({
                         <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No items</span>
                       )}
                     </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem', position: 'sticky', left: 0, zIndex: 4, background: index % 2 === 0 ? '#1e293b' : '#1e293b' }}>
+                    <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
                       {inv.billNumber || '-'}
                     </td>
                     <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
@@ -527,7 +534,7 @@ function InvoiceSalesDashboardTables({
                         day: 'numeric' 
                       }) : '-'}
                     </td>
-                    {showEnteredBy && (
+                    {showEnteredByColumn && (
                     <td style={{ padding: '0.75rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
                       <span style={{
                         display: 'inline-block',

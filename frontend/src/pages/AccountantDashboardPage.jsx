@@ -132,6 +132,7 @@ export default function AccountantDashboardPage() {
             invoices={invoices}
             searchTerm={searchTerm}
             invoiceLinkBase="/accountant/invoices"
+            showEnteredBy={false}
             serverPaginated={!meta?.clientFiltered}
           />
           <InvoiceTablePagination meta={meta} onPageChange={setPage} disabled={loading} />

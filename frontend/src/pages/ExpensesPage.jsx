@@ -702,9 +702,11 @@ export default function ExpensesPage() {
         )}
 
         {/* Expenses Table */}
-        <div className="card table-scroll-fit" style={{ 
+        <div className="card" style={{ 
           order: 1,
           padding: 0,
+          width: '100%',
+          maxWidth: '100%',
           background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
           border: '1px solid rgba(226, 232, 240, 0.1)',
           borderRadius: '16px',
@@ -763,13 +765,7 @@ export default function ExpensesPage() {
             </div>
           </div>
 
-          <div style={{ 
-            overflowX: 'auto', 
-            overflowY: 'auto', 
-            maxHeight: 'calc(100vh - 400px)',
-            minHeight: '400px'
-          }}>
-            {loading ? (
+          {loading ? (
               <div style={{ 
                 padding: '4rem', 
                 textAlign: 'center', 
@@ -812,9 +808,9 @@ export default function ExpensesPage() {
                 </p>
               </div>
             ) : (
-              <table style={{ 
-                width: '100%', 
-                borderCollapse: 'collapse',
+              <div className="table-scroll-fit">
+              <table className="table table-fit" style={{ 
+                margin: 0,
                 background: 'transparent',
                 color: '#e2e8f0'
               }}>
@@ -1149,8 +1145,8 @@ export default function ExpensesPage() {
                 ))}
               </tbody>
             </table>
+              </div>
             )}
-          </div>
         </div>
       </div>
 

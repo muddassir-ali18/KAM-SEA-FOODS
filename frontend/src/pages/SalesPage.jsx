@@ -19,10 +19,13 @@ import { productSupplierLabel, stockProductId } from '../utils/productStockLabel
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import { invoiceGrandTotal } from '../utils/displayTotals.js';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth.jsx';
 import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 
 export default function SalesPage() {
+  const { user } = useAuth();
+  const showEnteredBy = user?.role === 'admin';
   const [statsInvoices, setStatsInvoices] = useState([]);
   const [statsLoading, setStatsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -827,7 +830,9 @@ export default function SalesPage() {
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Issued</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Due Date</th>
+                  {showEnteredBy && (
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Entered By</th>
+                  )}
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prev. Balance</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subtotal</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
@@ -984,6 +989,7 @@ export default function SalesPage() {
                         day: 'numeric' 
                       }) : '-'}
                     </td>
+                    {showEnteredBy && (
                     <td style={{ padding: '1.25rem 1.5rem', color: '#94a3b8', fontSize: '0.875rem' }}>
                       <span style={{ 
                         display: 'inline-block',
@@ -997,6 +1003,7 @@ export default function SalesPage() {
                         {inv.createdBy?.username || 'Admin'}
                       </span>
                     </td>
+                    )}
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right', color: '#fde047', fontSize: '0.9rem', fontWeight: '600' }}>
                       {currency(inv.customerId?.previousBalance || 0)}
                     </td>
@@ -1090,7 +1097,9 @@ export default function SalesPage() {
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'center', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Issued</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Due Date</th>
+                  {showEnteredBy && (
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'left', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Entered By</th>
+                  )}
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prev. Balance</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subtotal</th>
                   <th style={{ padding: '0.75rem 1rem', borderBottom: '2px solid rgba(226, 232, 240, 0.12)', textAlign: 'right', color: '#cbd5e1', fontWeight: '600', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Grand Total</th>
@@ -1247,6 +1256,7 @@ export default function SalesPage() {
                         day: 'numeric' 
                       }) : '-'}
                     </td>
+                    {showEnteredBy && (
                     <td style={{ padding: '1.25rem 1.5rem', color: '#94a3b8', fontSize: '0.875rem' }}>
                       <span style={{ 
                         display: 'inline-block',
@@ -1260,6 +1270,7 @@ export default function SalesPage() {
                         {inv.createdBy?.username || 'Admin'}
                       </span>
                     </td>
+                    )}
                     <td style={{ padding: '1.25rem 1.5rem', textAlign: 'right', color: '#fde047', fontSize: '0.9rem', fontWeight: '600' }}>
                       {currency(inv.customerId?.previousBalance || 0)}
                     </td>
