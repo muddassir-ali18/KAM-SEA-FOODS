@@ -6,6 +6,7 @@ import InvoiceSalesDashboardTables from '../components/InvoiceSalesDashboardTabl
 import { SummaryCardsSkeleton, TableSkeleton } from '../components/LoadingSkeletons.jsx';
 import InvoiceTablePagination from '../components/InvoiceTablePagination.jsx';
 import { usePaginatedInvoices } from '../hooks/usePaginatedInvoices.js';
+import DashboardInvoiceSearch from '../components/DashboardInvoiceSearch.jsx';
 
 export default function DashboardPage() {
   const [summary, setSummary] = useState(null);
@@ -127,6 +128,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      <DashboardInvoiceSearch value={searchTerm} onChange={setSearchTerm} />
+
       {summaryLoading ? (
         <SummaryCardsSkeleton />
       ) : summaryError ? (
@@ -134,8 +137,6 @@ export default function DashboardPage() {
       ) : summary ? (
         <SummaryCards summary={summary} />
       ) : null}
-
-      <motionOrStaticSearch searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
 
       {invoicesLoading ? (
         <TableSkeleton rows={8} />
@@ -209,28 +210,6 @@ function Insight({ label, value, valueColor = '#e2e8f0' }) {
     >
       <p style={{ margin: 0, fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.5rem' }}>{label}</p>
       <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700', color: valueColor }}>{value}</p>
-    </div>
-  );
-}
-
-function motionOrStaticSearch({ searchTerm, setSearchTerm }) {
-  return (
-    <div style={{ position: 'relative', flex: '1', minWidth: '250px', maxWidth: '480px' }}>
-      <input
-        type="text"
-        placeholder="Search by customer or invoice ID..."
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        style={{
-          width: '100%',
-          padding: '0.75rem 1rem',
-          background: 'rgba(255, 255, 255, 0.06)',
-          border: '1px solid rgba(226, 232, 240, 0.12)',
-          borderRadius: '10px',
-          color: '#e2e8f0',
-          fontSize: '0.95rem'
-        }}
-      />
     </div>
   );
 }

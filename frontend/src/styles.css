@@ -105,7 +105,7 @@ a {
   background: #0f172a;
   min-height: 100vh;
   max-width: calc(100vw - 260px);
-  overflow-x: hidden;
+  overflow-x: visible;
   transition: margin-left 0.22s ease, max-width 0.22s ease;
 }
 
@@ -139,23 +139,23 @@ a {
 .table-scroll-fit {
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 table.table-fit {
-  width: 100%;
-  table-layout: fixed;
+  width: max-content;
+  min-width: 100%;
   margin: 0;
+  table-layout: auto;
 }
 
 table.table-fit th,
 table.table-fit td {
   padding: 0.4rem 0.35rem;
   font-size: 0.72rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 table.table-fit th {
