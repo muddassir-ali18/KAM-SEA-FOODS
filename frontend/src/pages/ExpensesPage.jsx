@@ -494,7 +494,6 @@ export default function ExpensesPage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', alignItems: 'stretch' }}>
         {showAddForm && (
         <div className="card" style={{ 
-          order: 2,
           height: 'fit-content',
           background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
           border: '1px solid rgba(226, 232, 240, 0.1)',
@@ -703,7 +702,6 @@ export default function ExpensesPage() {
 
         {/* Expenses Table */}
         <div className="card" style={{ 
-          order: 1,
           padding: 0,
           width: '100%',
           maxWidth: '100%',
@@ -804,7 +802,7 @@ export default function ExpensesPage() {
               }}>
                 <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>📝</div>
                 <p style={{ margin: 0, fontSize: '1.1rem' }}>
-                  No expenses found. Add an expense using the form on the left.
+                  No expenses found. Add an expense using the form above.
                 </p>
               </div>
             ) : (
