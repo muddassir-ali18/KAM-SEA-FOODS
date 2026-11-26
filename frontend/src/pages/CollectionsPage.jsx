@@ -14,6 +14,7 @@ import { collectionAppliedAmount } from '../utils/collectionAmount.js';
 
 export default function CollectionsPage() {
   const { user } = useAuth();
+  const showEnteredBy = user?.role === 'admin';
   const [collections, setCollections] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -240,31 +241,39 @@ export default function CollectionsPage() {
   };
 
   const handlePrintPreview = () => {
-    const printData = filteredCollections.map(c => ({
-      'Customer': c.customerId?.name || 'Unknown',
-      'Amount': c.amount || 0,
-      'Discount': c.discount || 0,
-      'Net Received': collectionAppliedAmount(c),
-      'Payment Date': formatDate(c.paymentDate),
-      'Payment Method': c.paymentMethod || 'cash',
-      'Entered By': c.enteredBy?.username || 'Unknown',
-      'Notes': c.notes || ''
-    }));
+    const printData = filteredCollections.map((c) => {
+      const row = {
+        Customer: c.customerId?.name || 'Unknown',
+        Amount: c.amount || 0,
+        Discount: c.discount || 0,
+        'Net Received': collectionAppliedAmount(c),
+        'Payment Date': formatDate(c.paymentDate),
+        'Payment Method': c.paymentMethod || 'cash',
+        Notes: c.notes || ''
+      };
+      if (showEnteredBy) row['Entered By'] = c.enteredBy?.username || 'Unknown';
+      return row;
+    });
     printPreview(printData, 'Collections');
   };
 
   const handleExport = () => {
-    const excelData = filteredCollections.map(c => ({
-      'Customer': c.customerId?.name || 'Unknown',
-      'Amount': c.amount || 0,
-      'Discount': c.discount || 0,
-      'Net Received': collectionAppliedAmount(c),
-      'Payment Date': formatDate(c.paymentDate),
-      'Payment Method': c.paymentMethod || 'cash',
-      'Entered By': c.enteredBy?.username || 'Unknown',
-      'Role': c.enteredBy?.role || '',
-      'Notes': c.notes || ''
-    }));
+    const excelData = filteredCollections.map((c) => {
+      const row = {
+        Customer: c.customerId?.name || 'Unknown',
+        Amount: c.amount || 0,
+        Discount: c.discount || 0,
+        'Net Received': collectionAppliedAmount(c),
+        'Payment Date': formatDate(c.paymentDate),
+        'Payment Method': c.paymentMethod || 'cash',
+        Notes: c.notes || ''
+      };
+      if (showEnteredBy) {
+        row['Entered By'] = c.enteredBy?.username || 'Unknown';
+        row.Role = c.enteredBy?.role || '';
+      }
+      return row;
+    });
     exportToExcel(excelData, 'collections', Object.keys(excelData[0] || {}));
   };
 
@@ -274,7 +283,7 @@ export default function CollectionsPage() {
     const search = searchTerm.toLowerCase();
     return (
       (c.customerId?.name || '').toLowerCase().includes(search) ||
-      (c.enteredBy?.username || '').toLowerCase().includes(search) ||
+      (showEnteredBy && (c.enteredBy?.username || '').toLowerCase().includes(search)) ||
       (c.paymentMethod || '').toLowerCase().includes(search) ||
       (c.notes || '').toLowerCase().includes(search)
     );
@@ -440,7 +449,7 @@ export default function CollectionsPage() {
           <div style={{ flex: 1, minWidth: '300px', position: 'relative' }}>
             <input
               type="text"
-              placeholder="🔍 Search by customer, entered by, payment method, or notes..."
+              placeholder={showEnteredBy ? '🔍 Search by customer, entered by, payment method, or notes...' : '🔍 Search by customer, payment method, or notes...'}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -1024,6 +1033,7 @@ export default function CollectionsPage() {
                       textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Payment Method</th>
+                    {showEnteredBy && (
                     <th style={{ 
                       padding: '0.75rem 1rem', 
                       borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
@@ -1034,6 +1044,7 @@ export default function CollectionsPage() {
                       textTransform: 'uppercase', 
                       letterSpacing: '0.05em'
                     }}>Entered By</th>
+                    )}
                     <th style={{ 
                       padding: '0.75rem 1rem', 
                       borderBottom: '2px solid rgba(226, 232, 240, 0.12)', 
@@ -1118,6 +1129,7 @@ export default function CollectionsPage() {
                       }}>
                         {c.paymentMethod || 'cash'}
                       </td>
+                      {showEnteredBy && (
                       <td style={{ 
                         padding: '0.75rem 1rem',
                         color: '#e2e8f0'
@@ -1129,6 +1141,7 @@ export default function CollectionsPage() {
                           </span>
                         </div>
                       </td>
+                      )}
                       <td style={{ 
                         padding: '0.75rem 1rem',
                         color: '#cbd5e1',

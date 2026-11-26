@@ -3,7 +3,9 @@ import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage.jsx';
 import { RouteLoadingFallback } from './components/LoadingSkeletons.jsx';
 import SidebarBrand from './components/SidebarBrand.jsx';
+import SidebarToggle from './components/SidebarToggle.jsx';
 import { AuthProvider, useAuth } from './hooks/useAuth.jsx';
+import { useSidebarCollapsed } from './hooks/useSidebarCollapsed.js';
 import VoiceAssistantMount, { VoiceSidebarButton } from './voice/VoiceAssistantMount.jsx';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
@@ -109,9 +111,10 @@ export default function App() {
 
 function AdminLayout() {
   const { logout, user } = useAuth();
+  const { collapsed, toggle } = useSidebarCollapsed();
   return (
     <VoiceAssistantMount>
-    <div className="layout">
+    <div className={collapsed ? 'layout layout--sidebar-collapsed' : 'layout'}>
       <aside className="sidebar">
         <SidebarBrand />
         <div style={{ 
@@ -190,6 +193,7 @@ function AdminLayout() {
         </div>
       </aside>
       <main className="content">
+        <SidebarToggle collapsed={collapsed} onToggle={toggle} />
         <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
@@ -223,9 +227,10 @@ function AdminLayout() {
 
 function AccountantLayout() {
   const { logout, user } = useAuth();
+  const { collapsed, toggle } = useSidebarCollapsed();
   return (
     <VoiceAssistantMount>
-    <div className="layout">
+    <div className={collapsed ? 'layout layout--sidebar-collapsed' : 'layout'}>
       <aside className="sidebar">
         <SidebarBrand />
         <div style={{ 
@@ -298,6 +303,7 @@ function AccountantLayout() {
         </div>
       </aside>
       <main className="content">
+        <SidebarToggle collapsed={collapsed} onToggle={toggle} />
         <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/accountant" element={<AccountantDashboardPage />} />
@@ -327,9 +333,10 @@ function AccountantLayout() {
 
 function StaffLayout() {
   const { logout, user } = useAuth();
+  const { collapsed, toggle } = useSidebarCollapsed();
   return (
     <VoiceAssistantMount>
-    <div className="layout">
+    <div className={collapsed ? 'layout layout--sidebar-collapsed' : 'layout'}>
       <aside className="sidebar">
         <SidebarBrand />
         <div style={{ 
@@ -366,6 +373,7 @@ function StaffLayout() {
         </div>
       </aside>
       <main className="content">
+        <SidebarToggle collapsed={collapsed} onToggle={toggle} />
         <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/collections" element={<CollectionsPage />} />

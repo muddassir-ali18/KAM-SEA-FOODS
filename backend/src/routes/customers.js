@@ -166,7 +166,11 @@ router.get('/:id/financials', async (req, res) => {
       todayMs
     );
 
-    res.json(customerWithFinancials);
+    res.json({
+      ...customerWithFinancials,
+      invoices: invoices.sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt)),
+      collections: collections.sort((a, b) => new Date(b.paymentDate) - new Date(a.paymentDate))
+    });
   } catch (error) {
     console.error('Error fetching customer financials:', error);
     res.status(500).json({ message: 'Error fetching customer financials' });

@@ -7,7 +7,7 @@ import { exportToExcel } from '../utils/excel.js';
 import { computePurchaseTotals } from '../utils/purchaseFinancials.js';
 import { purchaseGrandTotal } from '../utils/displayTotals.js';
 import { printPreview } from '../utils/print.js';
-import BillBrandHeader from '../components/BillBrandHeader.jsx';
+import { shareBillPdf } from '../utils/shareBillPdf.js';
 import * as XLSX from 'xlsx';
 
 export default function PurchasesPage() {
@@ -1273,156 +1273,24 @@ export default function PurchasesPage() {
               <button
                 onClick={async () => {
                   if (!selectedPurchase) return;
-
                   try {
-                    // Generate Excel file
-                    const excelData = [
-                      {
-                        'Invoice Number': selectedPurchase.invoiceNumber || 'N/A',
-                        'Supplier': selectedPurchase.supplier || 'N/A',
-                        'Date': new Date(selectedPurchase.purchaseDate || selectedPurchase.createdAt).toLocaleDateString('en-IN'),
-                        'Payment Method': selectedPurchase.paymentMethod || 'N/A',
-                        'Payment Status': selectedPurchase.paymentStatus || 'pending',
-                        'Subtotal': selectedPurchase.totals?.subtotal || 0,
-                        'Expense': selectedPurchase.totals?.expense || 0,
-                        'Total': selectedPurchase.totals?.total || 0,
-                        'Paid': selectedPurchase.totals?.paid || 0,
-                        'Balance': selectedPurchase.totals?.balance || 0
-                      },
-                      ...(selectedPurchase.items?.map((item, idx) => {
-                        const lineTotal = (item.qty || 0) * (item.price || 0);
-                        return {
-                          'Item #': idx + 1,
-                          'Description': item.description || 'N/A',
-                          'Quantity': item.qty || 0,
-                          'Unit Price': item.price || 0,
-                          'Line Total': lineTotal
-                        };
-                      }) || [])
-                    ];
-                    
-                    const ws = XLSX.utils.json_to_sheet(excelData);
-                    const wb = XLSX.utils.book_new();
-                    XLSX.utils.book_append_sheet(wb, ws, 'Purchase Details');
-                    const excelBuffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-                    const excelBlob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                    const excelFile = new File([excelBlob], `Purchase_${selectedPurchase.invoiceNumber || selectedPurchase._id}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                    
-                    // Generate PDF (HTML)
-                    const pdfHtml = `
-                      <!DOCTYPE html>
-                      <html>
-                        <head>
-                          <meta charset="UTF-8">
-                          <style>
-                            body { font-family: Arial, sans-serif; padding: 20px; color: #000; }
-                            .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 20px; }
-                            .header h1 { font-size: 3rem; color: #2563eb; margin: 0; }
-                            .header h2 { font-size: 1.5rem; color: #000; margin: 5px 0; }
-                            table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-                            th, td { border: 1px solid #000; padding: 10px; text-align: left; }
-                            th { background: #f0f0f0; font-weight: bold; }
-                            .text-right { text-align: right; }
-                          </style>
-                        </head>
-                        <body>
-                          <div class="header">
-                            <h1>KAM</h1>
-                            <h2>A.R.MARINE FOOD</h2>
-                            <p>(SEA FOOD COMMISSION AGENT)</p>
-                            <p>OFFICE: 12/25, PANDARAM ST, PURASAIWALKAM, CHENNAI 600 007</p>
-                            <p>SHOP: S3, CHINTHADRIPET FISH MARKET, CHENNAI.600 002</p>
-                            <p>PH: 044-28450963, 9840435757, 9444071998 | GST: 33AAIPM4183G1ZQ</p>
-                          </div>
-                          <h3>PURCHASE BILL DETAILS</h3>
-                          <table>
-                            <tr><th>Supplier</th><td>${selectedPurchase.supplier || 'N/A'}</td><th>Invoice Number</th><td>${selectedPurchase.invoiceNumber || 'N/A'}</td></tr>
-                            <tr><th>Date</th><td>${new Date(selectedPurchase.purchaseDate || selectedPurchase.createdAt).toLocaleDateString('en-IN')}</td><th>Payment Method</th><td>${selectedPurchase.paymentMethod || 'N/A'}</td></tr>
-                            <tr><th>Payment Status</th><td colspan="3">${selectedPurchase.paymentStatus || 'pending'}</td></tr>
-                          </table>
-                          <h3>ITEMS</h3>
-                          <table>
-                            <thead>
-                              <tr><th>#</th><th>Description</th><th class="text-right">Qty</th><th class="text-right">Price</th><th class="text-right">Line Total</th></tr>
-                            </thead>
-                            <tbody>
-                              ${selectedPurchase.items?.map((item, idx) => {
-                                const lineTotal = (item.qty || 0) * (item.price || 0);
-                                return `<tr><td>${idx + 1}</td><td>${item.description || '-'}</td><td class="text-right">${item.qty || 0}</td><td class="text-right">${currency(item.price || 0)}</td><td class="text-right">${currency(lineTotal)}</td></tr>`;
-                              }).join('') || '<tr><td colspan="5">No items</td></tr>'}
-                            </tbody>
-                          </table>
-                          <table>
-                            <tr><th>Subtotal:</th><td class="text-right">${currency(selectedPurchase.totals?.subtotal || 0)}</td></tr>
-                            <tr><th>Expense:</th><td class="text-right">${currency(selectedPurchase.totals?.expense || 0)}</td></tr>
-                            <tr><th>Total:</th><td class="text-right">${currency(selectedPurchase.totals?.total || 0)}</td></tr>
-                            <tr><th>Paid:</th><td class="text-right">${currency(selectedPurchase.totals?.paid || 0)}</td></tr>
-                            <tr><th>Balance:</th><td class="text-right">${currency(selectedPurchase.totals?.balance || 0)}</td></tr>
-                          </table>
-                        </body>
-                      </html>
-                    `;
-                    const pdfBlob = new Blob([pdfHtml], { type: 'text/html' });
-                    const pdfFile = new File([pdfBlob], `Purchase_${selectedPurchase.invoiceNumber || selectedPurchase._id}.html`, { type: 'text/html' });
-                    
-                    // Try Web Share API with files (works on mobile browsers - auto-attaches files)
-                    if (navigator.share && navigator.canShare) {
-                      const shareData = {
-                        title: `Purchase Bill ${selectedPurchase.invoiceNumber || 'N/A'}`,
-                        text: `Purchase Bill Details - ${selectedPurchase.invoiceNumber || 'N/A'}\n\nPlease find the attached files with complete bill details.`,
-                        files: [excelFile, pdfFile]
-                      };
-                      
-                      if (navigator.canShare(shareData)) {
-                        try {
-                          await navigator.share(shareData);
-                          // On mobile, files are automatically attached via Web Share API
-                          return;
-                        } catch (err) {
-                          if (err.name !== 'AbortError') {
-                            console.error('Error sharing file:', err);
-                            // Fall through to desktop fallback
-                          } else {
-                            return; // User cancelled
-                          }
-                        }
-                      }
-                    }
-                    
-                    // Desktop fallback: Download files and open WhatsApp Web
-                    // Note: Desktop WhatsApp Web doesn't support auto-attach, so files are downloaded
-                    // User needs to manually attach them in WhatsApp Web
-                    const excelUrl = URL.createObjectURL(excelBlob);
-                    const excelLink = document.createElement('a');
-                    excelLink.href = excelUrl;
-                    excelLink.download = `Purchase_${selectedPurchase.invoiceNumber || selectedPurchase._id}.xlsx`;
-                    document.body.appendChild(excelLink);
-                    excelLink.click();
-                    document.body.removeChild(excelLink);
-                    
-                    const pdfUrl = URL.createObjectURL(pdfBlob);
-                    const pdfLink = document.createElement('a');
-                    pdfLink.href = pdfUrl;
-                    pdfLink.download = `Purchase_${selectedPurchase.invoiceNumber || selectedPurchase._id}.html`;
-                    document.body.appendChild(pdfLink);
-                    pdfLink.click();
-                    document.body.removeChild(pdfLink);
-                    
-                    URL.revokeObjectURL(excelUrl);
-                    URL.revokeObjectURL(pdfUrl);
-                    
-                    // Open WhatsApp Web
-                    const message = encodeURIComponent(`Purchase Bill Details - ${selectedPurchase.invoiceNumber || 'N/A'}\n\nPlease find the attached Excel and PDF files with complete bill details.\n\nFiles have been downloaded to your device. Please attach them manually in WhatsApp Web.`);
-                    const whatsappUrl = `https://wa.me/?text=${message}`;
-                    
-                    setTimeout(() => {
-                      window.open(whatsappUrl, '_blank');
-                    }, 500);
-                    
-                    alert('Files downloaded! Opening WhatsApp Web...\n\nOn Desktop: Please manually attach the downloaded files.\nOn Mobile: Files should auto-attach via Web Share API.');
+                    const res = await api.get(`/purchases/${selectedPurchase._id}/bill-pdf`, {
+                      responseType: 'blob'
+                    });
+                    const caption =
+                      `Purchase Bill - ${selectedPurchase.invoiceNumber || 'N/A'}\n` +
+                      `Supplier: ${selectedPurchase.supplier || 'N/A'}\n` +
+                      `Date: ${new Date(selectedPurchase.purchaseDate || selectedPurchase.createdAt).toLocaleDateString('en-IN')}\n` +
+                      `Grand Total: ${currency(purchaseGrandTotal(selectedPurchase))}`;
+                    await shareBillPdf({
+                      pdfBlob: res.data,
+                      filename: `Purchase_${selectedPurchase.invoiceNumber || selectedPurchase._id}.pdf`,
+                      phone: '',
+                      caption
+                    });
                   } catch (err) {
-                    console.error('Error generating files:', err);
-                    alert('Error generating files. Please try again.');
+                    console.error('Error sharing purchase PDF:', err);
+                    alert('Error preparing PDF for WhatsApp. Please try again.');
                   }
                 }}
                 style={{
@@ -1459,7 +1327,7 @@ export default function PurchasesPage() {
               boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
               textAlign: 'center'
             }}>
-              <BillBrandHeader style={{ marginBottom: '1rem' }} />
+              <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
               <div style={{ fontSize: '2rem', fontWeight: '800', color: '#e2e8f0', marginBottom: '0.25rem' }}>A.R.MARINE FOOD</div>
               <div style={{ fontSize: '1rem', color: '#94a3b8', marginBottom: '1rem' }}>(SEA FOOD COMMISSION AGENT)</div>
               <div style={{ fontSize: '0.9rem', color: '#cbd5e1', lineHeight: '1.6' }}>
@@ -1762,7 +1630,7 @@ export default function PurchasesPage() {
               boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
               textAlign: 'center'
             }}>
-              <BillBrandHeader style={{ marginBottom: '1rem' }} />
+              <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
               <div style={{ fontSize: '2rem', fontWeight: '800', color: '#e2e8f0', marginBottom: '0.25rem' }}>A.R.MARINE FOOD</div>
               <div style={{ fontSize: '1rem', color: '#94a3b8', marginBottom: '1rem' }}>(SEA FOOD COMMISSION AGENT)</div>
               <div style={{ fontSize: '0.9rem', color: '#cbd5e1', lineHeight: '1.6' }}>

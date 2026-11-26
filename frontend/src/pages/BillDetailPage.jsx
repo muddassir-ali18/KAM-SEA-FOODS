@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { shareBillPdf } from '../utils/shareBillPdf.js';
 import { printPreview } from '../utils/print.js';
 import { exportToExcel } from '../utils/excel.js';
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import * as XLSX from 'xlsx';
-import BillBrandHeader, { billBrandHeaderHtml } from '../components/BillBrandHeader.jsx';
+const billKamHeaderHtml = () =>
+  `<div style="text-align:center;margin-bottom:1rem;"><div style="font-size:48px;font-weight:900;color:#2563eb;">KAM</div></div>`;
 
 export default function BillDetailPage() {
   const { id } = useParams();
@@ -160,7 +162,7 @@ export default function BillDetailPage() {
         </head>
         <body>
           <div class="header">
-            ${billBrandHeaderHtml()}
+            ${billKamHeaderHtml()}
           </div>
           
           <h3>BILL DETAILS</h3>
@@ -313,7 +315,7 @@ export default function BillDetailPage() {
         </head>
         <body>
           <div class="header">
-            ${billBrandHeaderHtml()}
+            ${billKamHeaderHtml()}
           </div>
           
           <h3>BILL DETAILS</h3>
@@ -374,129 +376,27 @@ export default function BillDetailPage() {
 
     if (method === 'whatsapp') {
       try {
-        // Generate Excel file
-        const excelBlob = generateExcelFile();
-        if (!excelBlob) {
-          alert('Error generating Excel file');
+        const pdfBlob = await fetchBillPdfBlob();
+        if (!pdfBlob) {
+          alert('Could not generate bill PDF.');
           return;
         }
-        
-        const excelFile = new File([excelBlob], `Bill_${invoice.billNumber || invoice._id}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        
-        let pdfBlob = null;
-        try {
-          pdfBlob = await fetchBillPdfBlob();
-        } catch (pdfErr) {
-          console.error('Bill PDF fetch failed, using HTML fallback:', pdfErr);
-          pdfBlob = generatePDFFile();
-        }
-        const pdfFile = pdfBlob
-          ? new File(
-              [pdfBlob],
-              `Bill_${invoice.billNumber || invoice._id}.pdf`,
-              { type: pdfBlob.type || 'application/pdf' }
-            )
-          : null;
-        
-        // Try Web Share API with files (works on mobile browsers - auto-attaches files)
-        if (navigator.share && navigator.canShare) {
-          const shareData = {
-            title: `Bill ${invoice.billNumber || invoice._id}`,
-            text: `Bill Details - ${invoice.billNumber || 'N/A'}\n\nPlease find the attached files with complete bill details.`,
-            files: pdfFile ? [excelFile, pdfFile] : [excelFile]
-          };
-          
-          if (navigator.canShare(shareData)) {
-            try {
-              await navigator.share(shareData);
-              // On mobile, files are automatically attached via Web Share API
-              return;
-            } catch (err) {
-              if (err.name !== 'AbortError') {
-                console.error('Error sharing file:', err);
-                // Fall through to desktop fallback
-              } else {
-                return; // User cancelled
-              }
-            }
-          }
-        }
-        
-        // Desktop fallback: Use backend API to send files via Twilio WhatsApp automatically
-        const phoneNumber = invoice.customerId?.contacts?.phone || '';
-        
-        if (phoneNumber) {
-          // Try to send via backend API (automatic file attachment)
-          try {
-            const formData = new FormData();
-            formData.append('files', excelFile);
-            if (pdfFile) {
-              formData.append('files', pdfFile);
-            }
-            formData.append('phoneNumber', phoneNumber);
-            formData.append('message', `Bill Details - ${invoice.billNumber || 'N/A'}\n\nPlease find the attached files with complete bill details.`);
-            formData.append('invoiceId', invoice._id);
-            formData.append('customerId', invoice.customerId?._id || '');
-            
-            const response = await fetch('/api/whatsapp/send-files', {
-              method: 'POST',
-              body: formData,
-              credentials: 'include'
-            });
-            
-            const result = await response.json();
-            
-            if (result.success) {
-              alert('✅ Files sent successfully via WhatsApp!\n\nThe bill has been automatically sent to the customer with files attached.');
-              return;
-            } else {
-              console.error('Backend API error:', result.error);
-              // Fall through to manual download method
-            }
-          } catch (apiError) {
-            console.error('Error calling backend API:', apiError);
-            // Fall through to manual download method
-          }
-        }
-        
-        // Final fallback: Download files and open WhatsApp Web (manual attachment)
-        const excelUrl = URL.createObjectURL(excelBlob);
-        const excelLink = document.createElement('a');
-        excelLink.href = excelUrl;
-        excelLink.download = `Bill_${invoice.billNumber || invoice._id}.xlsx`;
-        document.body.appendChild(excelLink);
-        excelLink.click();
-        document.body.removeChild(excelLink);
-        
-        // Also download PDF if generated
-        if (pdfBlob) {
-          const pdfUrl = URL.createObjectURL(pdfBlob);
-          const pdfLink = document.createElement('a');
-          pdfLink.href = pdfUrl;
-          pdfLink.download = `Bill_${invoice.billNumber || invoice._id}.pdf`;
-          document.body.appendChild(pdfLink);
-          pdfLink.click();
-          document.body.removeChild(pdfLink);
-          URL.revokeObjectURL(pdfUrl);
-        }
-        
-        URL.revokeObjectURL(excelUrl);
-        
-        // Open WhatsApp Web
-        const message = encodeURIComponent(`Bill Details - ${invoice.billNumber || 'N/A'}\n\nPlease find the attached Excel and PDF files with complete bill details.\n\nFiles have been downloaded to your device. Please attach them manually in WhatsApp Web.`);
-        const whatsappUrl = phoneNumber 
-          ? `https://wa.me/${phoneNumber.replace(/\D/g, '')}?text=${message}`
-          : `https://wa.me/?text=${message}`;
-        
-        setTimeout(() => {
-          window.open(whatsappUrl, '_blank');
-        }, 500);
-        
-        alert('Files downloaded! Opening WhatsApp Web...\n\nPlease attach the downloaded files manually.\n\nNote: For automatic file sending, ensure Twilio WhatsApp is configured in the backend.');
+        const phone = invoice.customerId?.contacts?.phone || '';
+        const caption =
+          `Bill Details - ${invoice.billNumber || 'N/A'}\n` +
+          `Customer: ${invoice.customerId?.name || 'Unknown'}\n` +
+          `Date: ${new Date(invoice.issuedAt).toLocaleDateString('en-IN')}\n` +
+          `Grand Total: ${currency(financials?.grandTotal || 0)}`;
+        await shareBillPdf({
+          pdfBlob,
+          filename: `Bill_${invoice.billNumber || invoice._id}.pdf`,
+          phone,
+          caption
+        });
         return;
       } catch (err) {
-        console.error('Error generating files:', err);
-        alert('Error generating files. Please try again.');
+        console.error('Error sharing bill PDF:', err);
+        alert('Error preparing PDF for WhatsApp. Please try again.');
       }
     }
 
@@ -746,7 +646,7 @@ export default function BillDetailPage() {
           boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
           textAlign: 'center'
         }}>
-          <BillBrandHeader />
+          <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
         </div>
 
         {/* Bill Information - Excel Style Table */}

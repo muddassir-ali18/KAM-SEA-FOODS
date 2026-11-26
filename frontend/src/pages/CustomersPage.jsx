@@ -4,6 +4,12 @@ import { fetchCustomers, fetchInvoicesAggregated, invalidateCache } from '../api
 import { sortByName } from '../utils/sortByName.js';
 import { exportToExcel, readExcelFile, downloadTemplate, getImportField } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
+import {
+  buildFullStatementRows,
+  buildFullStatementText,
+  buildMiniStatementRows,
+  buildMiniStatementText
+} from '../utils/customerStatement.js';
 
 function cellString(value) {
   if (value == null) return '';
@@ -72,6 +78,7 @@ export default function CustomersPage() {
   const [error, setError] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerInvoices, setCustomerInvoices] = useState([]);
+  const [customerCollections, setCustomerCollections] = useState([]);
   const [loadingInvoices, setLoadingInvoices] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -164,6 +171,7 @@ export default function CustomersPage() {
       if (selectedCustomer?._id === id) {
         setSelectedCustomer(null);
         setCustomerInvoices([]);
+        setCustomerCollections([]);
       }
     } catch (err) {
       alert('Error: ' + (err.response?.data?.message || err.message));
@@ -174,29 +182,64 @@ export default function CustomersPage() {
     if (!customerId) {
       setSelectedCustomer(null);
       setCustomerInvoices([]);
+      setCustomerCollections([]);
       return;
     }
     
     try {
       setLoadingInvoices(true);
-      const customer = customers.find(c => c._id === customerId);
-      if (customer) {
-        setSelectedCustomer(customer);
-      }
-      
-      // Load all invoices and filter by customerId
-      const { data: allInvoices } = await fetchInvoicesAggregated();
-      const filteredInvoices = allInvoices.filter(inv => 
-        inv.customerId?._id === customerId || inv.customerId === customerId
-      );
-      // Sort by date, newest first
-      filteredInvoices.sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt));
-      setCustomerInvoices(filteredInvoices);
+      const res = await api.get(`/customers/${customerId}/financials`);
+      const data = res.data || {};
+      setSelectedCustomer(data);
+      setCustomerInvoices(Array.isArray(data.invoices) ? data.invoices : []);
+      setCustomerCollections(Array.isArray(data.collections) ? data.collections : []);
     } catch (err) {
       console.error('Error loading customer details:', err);
+      const customer = customers.find((c) => c._id === customerId);
+      if (customer) setSelectedCustomer(customer);
       setCustomerInvoices([]);
+      setCustomerCollections([]);
     } finally {
       setLoadingInvoices(false);
+    }
+  };
+
+  const handleMiniStatementPrint = () => {
+    if (!selectedCustomer) return;
+    printPreview(
+      buildMiniStatementRows(selectedCustomer, customerInvoices, customerCollections),
+      `Mini Statement — ${selectedCustomer.name}`
+    );
+  };
+
+  const handleFullStatementPrint = () => {
+    if (!selectedCustomer) return;
+    printPreview(
+      buildFullStatementRows(selectedCustomer, customerInvoices, customerCollections),
+      `Statement — ${selectedCustomer.name}`
+    );
+  };
+
+  const handleFullStatementExcel = () => {
+    if (!selectedCustomer) return;
+    const rows = buildFullStatementRows(selectedCustomer, customerInvoices, customerCollections);
+    exportToExcel(rows, `statement-${selectedCustomer.name}`, Object.keys(rows[0] || {}));
+  };
+
+  const handleCustomerWhatsApp = () => {
+    if (!selectedCustomer) return;
+    const text = buildFullStatementText(selectedCustomer, customerInvoices, customerCollections);
+    const phone = (selectedCustomer.contacts?.phone || '').replace(/\D/g, '');
+    if (phone.length >= 10) {
+      const url = `https://wa.me/${phone.startsWith('91') ? phone : `91${phone}`}?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text);
+      alert('Customer phone not set. Full statement copied to clipboard.');
+    } else {
+      alert(text);
     }
   };
 
@@ -1308,6 +1351,7 @@ export default function CustomersPage() {
           onClick={() => {
             setSelectedCustomer(null);
             setCustomerInvoices([]);
+            setCustomerCollections([]);
           }}
         >
           <div 
@@ -1330,9 +1374,10 @@ export default function CustomersPage() {
             <button
               onClick={() => {
                 setSelectedCustomer(null);
-                setCustomerInvoices([]);
-              }}
-              style={{
+            setCustomerInvoices([]);
+            setCustomerCollections([]);
+          }}
+          style={{
                 position: 'absolute',
                 top: '1rem',
                 right: '1rem',
@@ -1377,6 +1422,25 @@ export default function CustomersPage() {
               <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem' }}>
                 Customer Details & Transaction History
               </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '1rem' }}>
+                <button type="button" className="btn secondary" onClick={handleMiniStatementPrint}>
+                  Mini Statement
+                </button>
+                <button type="button" className="btn secondary" onClick={handleFullStatementPrint}>
+                  Full Statement
+                </button>
+                <button type="button" className="btn secondary" onClick={handleFullStatementExcel}>
+                  Excel
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={handleCustomerWhatsApp}
+                  style={{ background: 'linear-gradient(90deg, #25d366, #128c7e)', border: 'none' }}
+                >
+                  WhatsApp
+                </button>
+              </div>
             </div>
 
             {/* Customer Information Grid */}

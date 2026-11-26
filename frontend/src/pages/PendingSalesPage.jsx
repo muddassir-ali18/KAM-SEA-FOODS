@@ -9,7 +9,6 @@ import { exportToExcel } from '../utils/excel.js';
 import { printPreview } from '../utils/print.js';
 import { computeInvoiceTotals } from '../utils/invoiceFinancials.js';
 import { invoiceGrandTotal } from '../utils/displayTotals.js';
-import BillBrandHeader from '../components/BillBrandHeader.jsx';
 
 export default function PendingSalesPage() {
   const navigate = useNavigate();
@@ -763,7 +762,7 @@ export default function PendingSalesPage() {
               boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
               textAlign: 'center'
             }}>
-              <BillBrandHeader />
+              <div style={{ fontSize: '4rem', fontWeight: '900', color: '#2563eb', marginBottom: '0.5rem' }}>KAM</div>
             </div>
 
             {/* Bill Information - Excel Style Table */}

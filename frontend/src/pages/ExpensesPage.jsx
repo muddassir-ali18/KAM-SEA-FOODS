@@ -15,6 +15,7 @@ export default function ExpensesPage() {
   const [importing, setImporting] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
   const fileInputRef = useRef(null);
 
   const load = async () => {
@@ -56,6 +57,7 @@ export default function ExpensesPage() {
 
       setForm({ category: '', vendor: '', amount: '', notes: '' });
       setEditingId(null);
+      setShowAddForm(false);
       await load();
     } catch (err) {
       alert('Error: ' + (err.response?.data?.message || err.message));
@@ -70,12 +72,14 @@ export default function ExpensesPage() {
       notes: expense.notes || ''
     });
     setEditingId(expense._id);
+    setShowAddForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const cancelEdit = () => {
     setForm({ category: '', vendor: '', amount: '', notes: '' });
     setEditingId(null);
+    setShowAddForm(false);
   };
 
   const startEditing = (rowId, field, currentValue) => {
@@ -416,26 +420,79 @@ export default function ExpensesPage() {
         </div>
       </div>
 
-      <div style={{ marginBottom: '1.5rem' }}>
-        <input
-          type="text"
-          placeholder="Search expenses by category, vendor, or notes..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+      <div style={{
+        display: 'flex',
+        gap: '1rem',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        marginBottom: '1.5rem'
+      }}>
+        <div style={{ flex: 1, minWidth: '300px', position: 'relative' }}>
+          <input
+            type="text"
+            placeholder=" Search expenses by category, vendor, or notes..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '0.875rem 1rem 0.875rem 3rem',
+              paddingRight: searchTerm ? '3rem' : '1rem',
+              borderRadius: '12px',
+              background: 'rgba(255, 255, 255, 0.06)',
+              border: '1px solid rgba(226, 232, 240, 0.2)',
+              color: '#e2e8f0',
+              fontSize: '0.95rem'
+            }}
+          />
+          <span style={{
+            position: 'absolute',
+            left: '1rem',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            color: '#94a3b8',
+            pointerEvents: 'none'
+          }}>🔍</span>
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              style={{
+                position: 'absolute',
+                right: '0.75rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'rgba(239, 68, 68, 0.2)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                borderRadius: '6px',
+                width: '24px',
+                height: '24px',
+                cursor: 'pointer',
+                color: '#fca5a5'
+              }}
+              title="Clear search"
+            >
+              ×
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAddForm(!showAddForm)}
+          className="btn"
           style={{
-            width: '100%',
-            maxWidth: '480px',
-            padding: '0.75rem 1rem',
-            borderRadius: '10px',
-            background: 'rgba(255, 255, 255, 0.06)',
-            border: '1px solid rgba(226, 232, 240, 0.12)',
-            color: '#e2e8f0',
-            fontSize: '0.95rem'
+            background: showAddForm ? 'linear-gradient(90deg, #1d4ed8, #1e40af)' : 'linear-gradient(90deg, #2563eb, #22d3ee)',
+            border: 'none',
+            padding: '0.875rem 1.75rem',
+            borderRadius: '12px',
+            fontWeight: '600'
           }}
-        />
+        >
+          {showAddForm ? '✕ Close Form' : '✨ Add Expense'}
+        </button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', alignItems: 'stretch' }}>
+        {showAddForm && (
         <div className="card" style={{ 
           order: 2,
           height: 'fit-content',
@@ -642,6 +699,7 @@ export default function ExpensesPage() {
             </div>
           </form>
         </div>
+        )}
 
         {/* Expenses Table */}
         <div className="card table-scroll-fit" style={{ 
@@ -842,8 +900,10 @@ export default function ExpensesPage() {
                       key={ex._id} 
                       style={{ 
                         background: index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)',
-                        transition: 'all 0.2s ease'
+                        transition: 'all 0.2s ease',
+                        cursor: 'pointer'
                       }}
+                      onClick={() => setSelectedExpense(ex)}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
                       }}
@@ -858,7 +918,7 @@ export default function ExpensesPage() {
                           cursor: 'text',
                           color: '#e2e8f0'
                         }}
-                        onClick={() => startEditing(ex._id, 'category', ex.category)}
+                        onClick={(e) => { e.stopPropagation(); startEditing(ex._id, 'category', ex.category); }}
                       >
                         {editingCell?.rowId === ex._id && editingCell?.field === 'category' ? (
                           <input
@@ -890,7 +950,7 @@ export default function ExpensesPage() {
                           cursor: 'text',
                           color: '#cbd5e1'
                         }}
-                        onClick={() => startEditing(ex._id, 'vendor', ex.vendor)}
+                        onClick={(e) => { e.stopPropagation(); startEditing(ex._id, 'vendor', ex.vendor); }}
                       >
                         {editingCell?.rowId === ex._id && editingCell?.field === 'vendor' ? (
                           <input
@@ -925,7 +985,7 @@ export default function ExpensesPage() {
                           color: '#fca5a5',
                           fontWeight: '600'
                         }}
-                        onClick={() => startEditing(ex._id, 'amount', ex.amount)}
+                        onClick={(e) => { e.stopPropagation(); startEditing(ex._id, 'amount', ex.amount); }}
                       >
                         {editingCell?.rowId === ex._id && editingCell?.field === 'amount' ? (
                           <input
@@ -961,7 +1021,7 @@ export default function ExpensesPage() {
                           color: '#cbd5e1',
                           fontSize: '0.9rem'
                         }}
-                        onClick={() => startEditing(ex._id, 'notes', ex.notes)}
+                        onClick={(e) => { e.stopPropagation(); startEditing(ex._id, 'notes', ex.notes); }}
                       >
                         {editingCell?.rowId === ex._id && editingCell?.field === 'notes' ? (
                           <input
@@ -994,7 +1054,7 @@ export default function ExpensesPage() {
                           color: '#94a3b8',
                           fontSize: '0.875rem'
                         }}
-                        onClick={() => startEditing(ex._id, 'occurredAt', ex.occurredAt ? new Date(ex.occurredAt).toISOString().split('T')[0] : '')}
+                        onClick={(e) => { e.stopPropagation(); startEditing(ex._id, 'occurredAt', ex.occurredAt ? new Date(ex.occurredAt).toISOString().split('T')[0] : ''); }}
                       >
                         {editingCell?.rowId === ex._id && editingCell?.field === 'occurredAt' ? (
                           <input
@@ -1024,7 +1084,7 @@ export default function ExpensesPage() {
                         border: '1px solid rgba(226, 232, 240, 0.1)',
                         textAlign: 'center'
                       }}>
-                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }} onClick={(e) => e.stopPropagation()}>
                           <button 
                             className="btn secondary" 
                             onClick={() => setSelectedExpense(ex)}
@@ -1049,7 +1109,7 @@ export default function ExpensesPage() {
                           </button>
                           <button 
                             className="btn secondary" 
-                            onClick={() => editExpense(ex)} 
+                            onClick={(e) => { e.stopPropagation(); editExpense(ex); }} 
                             style={{ 
                               padding: '0.5rem 1rem',
                               fontSize: '0.85rem',
@@ -1063,7 +1123,7 @@ export default function ExpensesPage() {
                           </button>
                           <button 
                             className="btn secondary" 
-                            onClick={() => remove(ex._id)} 
+                            onClick={(e) => { e.stopPropagation(); remove(ex._id); }} 
                             style={{ 
                               padding: '0.5rem 1rem',
                               fontSize: '0.85rem',
@@ -1097,6 +1157,8 @@ export default function ExpensesPage() {
       {/* Expense Details Modal */}
       {selectedExpense && (
         <div 
+          role="dialog"
+          aria-modal="true"
           style={{
             position: 'fixed',
             top: 0,
@@ -1108,15 +1170,15 @@ export default function ExpensesPage() {
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1000,
-            padding: '2rem',
-            backdropFilter: 'blur(4px)'
+            padding: '2rem'
           }}
           onClick={() => setSelectedExpense(null)}
         >
           <div 
+            className="card"
             style={{
-              background: 'radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.03)',
-              border: '1px solid rgba(226, 232, 240, 0.1)',
+              background: '#1e293b',
+              border: '1px solid #334155',
               borderRadius: '16px',
               padding: '2rem',
               maxWidth: '700px',
@@ -1181,7 +1243,7 @@ export default function ExpensesPage() {
 
             {/* Expense Information - Excel Sheet Format */}
             <div style={{
-              background: 'rgba(255, 255, 255, 0.04)',
+              background: '#0f172a',
               border: '1px solid rgba(226, 232, 240, 0.1)',
               borderRadius: '12px',
               padding: '1.5rem',
@@ -1370,7 +1432,7 @@ export default function ExpensesPage() {
 
             {/* Timestamps */}
             <div style={{
-              background: 'rgba(255, 255, 255, 0.04)',
+              background: '#0f172a',
               border: '1px solid rgba(226, 232, 240, 0.1)',
               borderRadius: '12px',
               padding: '1.5rem'

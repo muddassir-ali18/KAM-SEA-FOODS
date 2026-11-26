@@ -172,6 +172,6 @@ const CUSTOMER_FINANCIAL_FIELDS =
 export const customerListProjections = {
   fullCustomer: CUSTOMER_FINANCIAL_FIELDS,
   invoice: 'customerId issuedAt totals',
-  collection: 'customerId amount',
+  collection: 'customerId amount discount paymentDate paymentMethod notes',
   lite: 'name contacts manualPreviousBalance'
 };

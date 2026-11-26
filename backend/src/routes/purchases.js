@@ -37,6 +37,24 @@ router.get('/', async (_req, res) => {
   res.json(purchases);
 });
 
+router.get('/:id/bill-pdf', async (req, res) => {
+  try {
+    const purchase = await Purchase.findById(req.params.id).lean();
+    if (!purchase) {
+      return res.status(404).json({ message: 'Purchase not found' });
+    }
+    const { renderPurchaseBillPdf } = await import('../utils/purchaseBillPdf.js');
+    const pdfBuffer = await renderPurchaseBillPdf(purchase);
+    const filename = `Purchase_${purchase.invoiceNumber || purchase._id}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(pdfBuffer);
+  } catch (error) {
+    console.error('Error generating purchase bill PDF:', error);
+    res.status(500).json({ message: 'Failed to generate purchase bill PDF' });
+  }
+});
+
 router.get('/:id', async (req, res) => {
   const purchase = await Purchase.findById(req.params.id).lean();
   if (!purchase) return res.status(404).json({ message: 'Purchase not found' });
