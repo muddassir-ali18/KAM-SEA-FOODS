@@ -15,6 +15,8 @@ import {
   COLLECTION_INVOICE_LINK,
   isUnlinkedCollection,
   parseCustomerListQuery,
+  RECEIVED_AMOUNT_SOURCE,
+  resolveReceivedAmountSource,
   roundCustomerMoney
 } from './utils/customerFinancials.js';
 
@@ -119,6 +121,8 @@ describe('buildCustomerFinancials', () => {
     ]);
     const [row] = buildCustomerFinancials(customers, invoices, collections, financialRefDate);
     assert.equal(row.receivedAmount, 50);
+    assert.equal(row.canonicalReceivedAmount, 50);
+    assert.equal(row.receivedAmountSource, RECEIVED_AMOUNT_SOURCE.CANONICAL);
     assert.equal(row.balance, 50);
   });
 
@@ -293,6 +297,65 @@ describe('buildCustomerFinancials', () => {
         balance: batch.balance
       }
     );
+  });
+});
+
+describe('B1 additive received fields', () => {
+  it('canonicalReceivedAmount ignores manualReceivedAmount', () => {
+    const invoices = [
+      {
+        _id: 'inv1',
+        customerId: 'c1',
+        issuedAt: '2026-03-15',
+        totals: { balance: 0, total: 100, paid: 80 }
+      }
+    ];
+    const collections = [
+      { customerId: 'c1', amount: 30, discount: 0, invoiceId: null },
+      { customerId: 'c1', amount: 15, discount: 0, invoiceId: null }
+    ];
+    const ids = invoiceIdSetFromInvoices(invoices);
+    const c = customer('c1', { manualReceivedAmount: 45 });
+    const [row] = buildCustomerFinancials(
+      [c],
+      indexInvoicesByCustomer(invoices),
+      indexCollectionAmountsByCustomer(collections, ids),
+      financialRefDate
+    );
+    assert.equal(row.receivedAmount, 45);
+    assert.equal(row.canonicalReceivedAmount, 125);
+    assert.equal(row.receivedAmountSource, RECEIVED_AMOUNT_SOURCE.MANUAL_OVERRIDE);
+    assert.equal(approvedCustomerReceived(invoices, collections, ids), 125);
+    const single = buildSingleCustomerFinancials(c, invoices, collections, financialRefDate, ids);
+    assert.equal(single.canonicalReceivedAmount, 125);
+    assert.equal(single.receivedAmount, 45);
+    assert.equal(single.receivedAmountSource, RECEIVED_AMOUNT_SOURCE.MANUAL_OVERRIDE);
+  });
+
+  it('linked collections are not double-counted in canonicalReceivedAmount', () => {
+    const invoices = [
+      {
+        _id: 'inv1',
+        customerId: 'c1',
+        issuedAt: '2026-03-15',
+        totals: { balance: 20, total: 100, paid: 80 }
+      }
+    ];
+    const collections = [
+      { customerId: 'c1', invoiceId: 'inv1', amount: 50, discount: 0 },
+      { customerId: 'c1', invoiceId: null, amount: 10, discount: 0 }
+    ];
+    const ids = invoiceIdSetFromInvoices(invoices);
+    const [row] = buildCustomerFinancials(
+      [customer('c1')],
+      indexInvoicesByCustomer(invoices),
+      indexCollectionAmountsByCustomer(collections, ids),
+      financialRefDate
+    );
+    assert.equal(row.canonicalReceivedAmount, 90);
+    assert.equal(row.receivedAmountSource, RECEIVED_AMOUNT_SOURCE.CANONICAL);
+    assert.equal(resolveReceivedAmountSource({ manualReceivedAmount: 45 }), RECEIVED_AMOUNT_SOURCE.MANUAL_OVERRIDE);
+    assert.equal(resolveReceivedAmountSource({ manualReceivedAmount: null }), RECEIVED_AMOUNT_SOURCE.CANONICAL);
   });
 });
 

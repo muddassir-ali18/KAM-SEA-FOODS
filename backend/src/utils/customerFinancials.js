@@ -162,6 +162,18 @@ function hasManualNumber(value) {
   return value !== null && value !== undefined;
 }
 
+/** Stable values for B1 additive API (`receivedAmountSource`). */
+export const RECEIVED_AMOUNT_SOURCE = {
+  MANUAL_OVERRIDE: 'manual_override',
+  CANONICAL: 'canonical'
+};
+
+export function resolveReceivedAmountSource(customer) {
+  return hasManualNumber(customer?.manualReceivedAmount)
+    ? RECEIVED_AMOUNT_SOURCE.MANUAL_OVERRIDE
+    : RECEIVED_AMOUNT_SOURCE.CANONICAL;
+}
+
 export function buildCustomerFinancials(
   customers,
   invoicesByCustomer,
@@ -219,12 +231,17 @@ export function buildCustomerFinancials(
           }, new Date(0))
         : null;
 
+    const canonicalReceivedAmount = calculatedReceivedAmount;
+    const receivedAmountSource = resolveReceivedAmountSource(customer);
+
     return {
       ...customer,
       previousBalance,
       todaysPurchase,
       total,
       receivedAmount,
+      canonicalReceivedAmount,
+      receivedAmountSource,
       balance,
       invoiceCount,
       lastInvoiceDate
@@ -243,12 +260,18 @@ export function buildSingleCustomerFinancials(
   const ids = existingInvoiceIds === undefined ? invoiceIdSetFromInvoices(invoices) : existingInvoiceIds;
   const invoicesByCustomer = new Map([[customerId, invoices || []]]);
   const collectionsByCustomer = indexCollectionAmountsByCustomer(collections, ids);
-  return buildCustomerFinancials(
+  const row = buildCustomerFinancials(
     [customer],
     invoicesByCustomer,
     collectionsByCustomer,
     financialRefDate
   )[0];
+  const canonicalReceivedAmount = approvedCustomerReceived(invoices, collections, ids);
+  return {
+    ...row,
+    canonicalReceivedAmount,
+    receivedAmountSource: resolveReceivedAmountSource(customer)
+  };
 }
 
 function collectionCustomerFilter(customerIds) {

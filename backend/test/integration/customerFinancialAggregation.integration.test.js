@@ -216,6 +216,15 @@ describe('C4-B2 customer financial aggregation (HTTP)', () => {
     assert.equal(listRow.previousBalance, detail.previousBalance);
     assert.equal(paged.receivedAmount, detail.receivedAmount);
     assert.equal(paged.balance, detail.balance);
+    assert.equal(detail.canonicalReceivedAmount, formula.received);
+    assert.equal(listRow.canonicalReceivedAmount, formula.received);
+    assert.equal(paged.canonicalReceivedAmount, formula.received);
+    const hasManual =
+      before.manualReceivedAmount !== null && before.manualReceivedAmount !== undefined;
+    const expectedSource = hasManual ? 'manual_override' : 'canonical';
+    assert.equal(detail.receivedAmountSource, expectedSource);
+    assert.equal(listRow.receivedAmountSource, expectedSource);
+    assert.equal(paged.receivedAmountSource, expectedSource);
 
     const after = await Customer.findById(customerId).lean();
     assert.equal(after.manualReceivedAmount ?? null, before.manualReceivedAmount ?? null);
@@ -454,6 +463,10 @@ describe('C4-B2 customer financial aggregation (HTTP)', () => {
     const formula = await formulaFromDb(customer._id);
     assert.equal(formula.received, 100);
     assert.notEqual(detail.receivedAmount, formula.received);
+    assert.equal(detail.canonicalReceivedAmount, 100);
+    assert.equal(detail.receivedAmountSource, 'manual_override');
+    assert.equal(listRow.canonicalReceivedAmount, 100);
+    assert.equal(listRow.receivedAmountSource, 'manual_override');
     const after = await Customer.findById(customer._id).lean();
     assert.equal(after.manualReceivedAmount, before.manualReceivedAmount);
     assert.equal(after.manualBalance, before.manualBalance);
