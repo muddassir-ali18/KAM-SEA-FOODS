@@ -3,8 +3,12 @@ import assert from 'node:assert';
 import {
   buildInvoiceTotals,
   computePreviousBalanceAtIssue,
+  invoiceTotalsAfterLinkedCollectionDelta,
+  invoiceTotalsAfterLinkedCollectionPayment,
   outstandingFromStoredTotals,
-  selectPreviousInvoicesBeforeIssue
+  planLinkedCollectionPutInvoiceDeltas,
+  selectPreviousInvoicesBeforeIssue,
+  storedInvoiceGrandTotal
 } from './utils/invoiceFinancials.js';
 
 describe('buildInvoiceTotals', () => {
@@ -29,6 +33,44 @@ describe('buildInvoiceTotals', () => {
   it('outstandingFromStoredTotals prefers grandTotal minus paid', () => {
     assert.equal(outstandingFromStoredTotals({ grandTotal: 100, paid: 10, balance: 5 }), 90);
     assert.equal(outstandingFromStoredTotals({ balance: 12 }), 12);
+  });
+
+  it('invoiceTotalsAfterLinkedCollectionPayment uses stored grandTotal', () => {
+    const invoice = {
+      items: [],
+      totals: { grandTotal: 320, previousBalance: 100, paid: 50, balance: 270 }
+    };
+    const result = invoiceTotalsAfterLinkedCollectionPayment(invoice, 150);
+    assert.equal(result.paid, 150);
+    assert.equal(result.balance, 170);
+    assert.equal(result.totalBalance, 170);
+  });
+
+  it('storedInvoiceGrandTotal matches buildInvoiceTotals when grandTotal omitted', () => {
+    const invoice = {
+      items: [{ qty: 1, price: 223 }],
+      expense: 0,
+      totals: { previousBalance: 50, expense: 0 }
+    };
+    const expected = buildInvoiceTotals({
+      items: invoice.items,
+      expense: 0,
+      previousBalance: 50,
+      paid: 0
+    }).grandTotal;
+    assert.equal(storedInvoiceGrandTotal(invoice), expected);
+  });
+
+  it('invoiceTotalsAfterLinkedCollectionDelta applies payment delta', () => {
+    const invoice = { totals: { grandTotal: 200, paid: 40, balance: 160 } };
+    const result = invoiceTotalsAfterLinkedCollectionDelta(invoice, 25);
+    assert.equal(result.paid, 65);
+    assert.equal(result.balance, 135);
+  });
+
+  it('planLinkedCollectionPutInvoiceDeltas uses diff on same invoice', () => {
+    const deltas = planLinkedCollectionPutInvoiceDeltas('x', 'x', 30, 45);
+    assert.deepEqual(deltas, [{ invoiceId: 'x', paidDelta: 15 }]);
   });
 
   it('applies previous balance after bill round-off', () => {

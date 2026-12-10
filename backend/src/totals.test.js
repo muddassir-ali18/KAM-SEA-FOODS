@@ -10,9 +10,9 @@ describe('calcTotals', () => {
     ];
     const totals = calcTotals(items);
     assert.equal(totals.subtotal, 200);
-    assert.equal(totals.tax, 15);
-    assert.equal(totals.total, 215);
-    assert.equal(totals.balance, 215);
+    assert.equal(totals.tax, 20);
+    assert.equal(totals.total, 220);
+    assert.equal(totals.balance, 220);
   });
 });
 

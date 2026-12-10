@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   BUSINESS_TIMEZONE,
   getCalendarPartsInBusinessZone,
+  isIssuedBeforeBusinessDay,
   isIssuedOnBusinessDay,
   startEndOfBusinessDay
 } from './utils/businessTimezone.js';
@@ -31,6 +32,12 @@ describe('Asia/Kolkata business day boundaries', () => {
     const { start, end } = startEndOfBusinessDay(instant);
     assert.equal(start.toISOString(), '2025-12-31T18:30:00.000Z');
     assert.equal(end.toISOString(), '2026-01-01T18:29:59.999Z');
+  });
+
+  it('isIssuedBeforeBusinessDay excludes the ref calendar day', () => {
+    const ref = new Date('2026-03-15T12:00:00.000Z');
+    assert.ok(isIssuedBeforeBusinessDay('2026-03-14T18:29:59.999Z', ref));
+    assert.ok(!isIssuedBeforeBusinessDay('2026-03-14T18:30:00.000Z', ref));
   });
 
   it('year boundary: New Year in Kolkata', () => {

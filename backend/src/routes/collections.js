@@ -1,14 +1,49 @@
 import express from 'express';
 import Collection from '../models/Collection.js';
 import Customer from '../models/Customer.js';
-import Invoice from '../models/Invoice.js';
 import { authMiddleware } from '../middleware/auth.js';
+import { requireBusinessAccess } from '../middleware/roles.js';
 import Joi from 'joi';
 import { collectionAppliedAmount } from '../utils/customerFinancials.js';
+import {
+  assertCollectionCustomerIdUnchanged,
+  ownershipValidationFailureResponse,
+  validateLinkedCollectionInvoice
+} from '../utils/collectionOwnership.js';
+import { planLinkedCollectionPutInvoiceDeltas } from '../utils/invoiceFinancials.js';
+import { InvoiceVersionConflictError } from '../utils/invoicePaidDeltaAtomic.js';
+import { CollectionVersionConflictError } from '../utils/collectionVersionConflict.js';
+import { CustomerVersionConflictError } from '../utils/customerFinancialConcurrency.js';
+import {
+  deleteCollectionFinancialSequential,
+  deleteCollectionFinancialTransactional,
+  putCollectionFinancialSequential,
+  putCollectionFinancialTransactional
+} from '../utils/collectionFinancialTransaction.js';
+import {
+  assertCollectionFinancialMutationsAllowed,
+  runCollectionFinancialTransaction,
+  TransactionsNotAvailableError,
+  useCollectionFinancialTransactionPath
+} from '../utils/collectionTransactionConfig.js';
+import {
+  hashCollectionCreatePayload,
+  IdempotencyPayloadConflictError,
+  normalizeInvoiceIdForHash,
+  parseIdempotencyKeyHeader,
+  postCollectionWithFinancials
+} from '../utils/collectionIdempotency.js';
+import {
+  normalizeReceiptReference,
+  ReceiptReferenceConflictError,
+  ReceiptReferenceInvalidError
+} from '../utils/receiptIdentity.js';
+import { HistoricalPaidReceiptMutationBlockedError } from '../utils/invoiceReceiptMutationGuard.js';
+import { UnexplainedStoredInvoicePaidError } from '../utils/invoiceCanonicalFinancials.js';
+import { InvoiceNotFoundError } from '../utils/invoiceReceiptCoordination.js';
 
 const router = express.Router();
 
-// All routes require authentication
 router.use(authMiddleware);
 
 const collectionSchema = Joi.object({
@@ -18,7 +53,8 @@ const collectionSchema = Joi.object({
   paymentDate: Joi.date().optional(),
   paymentMethod: Joi.string().valid('cash', 'bank', 'upi', 'cheque', 'other').optional(),
   notes: Joi.string().allow('').optional(),
-  invoiceId: Joi.string().allow(null, '').optional()
+  invoiceId: Joi.string().allow(null, '').optional(),
+  receiptReference: Joi.string().trim().max(128).allow(null, '').optional()
 });
 
 function normalizeInvoiceId(invoiceId) {
@@ -36,11 +72,49 @@ function assertDiscountWithinAmount(amount, discount = 0) {
   return null;
 }
 
+function handleCollectionRouteError(res, err, context = 'collection operation') {
+  if (err instanceof InvoiceVersionConflictError) {
+    return res.status(409).json({ message: err.message });
+  }
+  if (err instanceof IdempotencyPayloadConflictError) {
+    return res.status(409).json({ message: err.message });
+  }
+  if (err instanceof CollectionVersionConflictError) {
+    return res.status(409).json({ message: err.message });
+  }
+  if (err instanceof CustomerVersionConflictError) {
+    return res.status(409).json({ message: err.message });
+  }
+  if (err instanceof TransactionsNotAvailableError) {
+    return res.status(503).json({ message: err.message });
+  }
+  if (err instanceof ReceiptReferenceConflictError) {
+    return res.status(409).json({ message: err.message });
+  }
+  if (err instanceof ReceiptReferenceInvalidError) {
+    return res.status(400).json({ message: err.message });
+  }
+  if (err instanceof InvoiceNotFoundError || err.statusCode === 404) {
+    return res.status(404).json({ message: err.message });
+  }
+  if (
+    err instanceof HistoricalPaidReceiptMutationBlockedError ||
+    err instanceof UnexplainedStoredInvoicePaidError
+  ) {
+    return res.status(409).json({ message: err.message });
+  }
+  console.error(`Error during ${context}:`, err);
+  return res.status(500).json({
+    message: `Failed to complete ${context}`,
+    error: process.env.NODE_ENV === 'development' ? err.message : undefined
+  });
+}
+
 // GET /collections - Get all collections with filters
 router.get('/', async (req, res) => {
   try {
     const { customerId, startDate, endDate, enteredBy } = req.query;
-    
+
     const filter = {};
     if (customerId) filter.customerId = customerId;
     if (enteredBy) filter.enteredBy = enteredBy;
@@ -89,7 +163,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST /collections - Create a new collection
-router.post('/', async (req, res) => {
+router.post('/', requireBusinessAccess, async (req, res) => {
   try {
     const { error, value } = collectionSchema.validate(req.body);
     if (error) {
@@ -100,21 +174,19 @@ router.post('/', async (req, res) => {
 
     const appliedAmount = collectionAppliedAmount(value);
 
-    // Verify customer exists
     const customer = await Customer.findById(value.customerId);
     if (!customer) {
       return res.status(404).json({ message: 'Customer not found' });
     }
 
-    // Verify invoice exists if provided (and not empty string)
-    if (value.invoiceId && typeof value.invoiceId === 'string' && value.invoiceId.trim() !== '') {
-      const invoice = await Invoice.findById(value.invoiceId);
-      if (!invoice) {
-        return res.status(404).json({ message: 'Invoice not found' });
-      }
+    const ownershipCheck = await validateLinkedCollectionInvoice(
+      value.customerId,
+      value.invoiceId
+    );
+    if (!ownershipCheck.ok) {
+      return ownershipValidationFailureResponse(res, ownershipCheck);
     }
 
-    // Create collection with enteredBy from authenticated user
     const collectionData = {
       customerId: value.customerId,
       amount: value.amount,
@@ -123,93 +195,43 @@ router.post('/', async (req, res) => {
       paymentMethod: value.paymentMethod || 'cash',
       notes: value.notes || '',
       enteredBy: req.user.id,
-      invoiceId: normalizeInvoiceId(value.invoiceId)
+      invoiceId: normalizeInvoiceId(value.invoiceId),
+      receiptReference: normalizeReceiptReference(value.receiptReference)
     };
 
-    const collection = new Collection(collectionData);
-    await collection.save();
-
-    // Calculate customer's current previous balance
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const invoices = await Invoice.find({ customerId: value.customerId }).lean();
-    const previousInvoices = invoices.filter(
-      inv => new Date(inv.issuedAt) < today
-    );
-    const calculatedPreviousBalance = previousInvoices.reduce(
-      (sum, inv) => sum + (inv.totals?.balance || 0),
-      0
-    );
-    
-    // Get current previous balance (manual or calculated)
-    const currentPreviousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
-      ? customer.manualPreviousBalance
-      : calculatedPreviousBalance;
-    
-    // Deduct collection amount from previous balance
-    const newPreviousBalance = Math.max(currentPreviousBalance - appliedAmount, 0);
-    customer.manualPreviousBalance = newPreviousBalance;
-    
-    // Also update received amount for tracking
-    const currentReceived = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined
-      ? customer.manualReceivedAmount
-      : customer.receivedAmount || 0;
-    const newReceivedAmount = currentReceived + appliedAmount;
-    customer.manualReceivedAmount = newReceivedAmount;
-    
-    // Recalculate total balance
-    const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined
-      ? customer.manualTotal
-      : customer.total || 0;
-    const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
-    customer.manualBalance = newBalance;
-    
-    await customer.save();
-
-    // If collection is for a specific invoice, update invoice paid amount
     const linkedInvoiceId = normalizeInvoiceId(value.invoiceId);
-    if (linkedInvoiceId) {
-      const invoice = await Invoice.findById(linkedInvoiceId);
-      if (invoice) {
-        const currentPaid = invoice.totals?.paid || 0;
-        const newPaid = currentPaid + appliedAmount;
-        const invoiceTotal = invoice.totals?.total || 0;
-        const newInvoiceBalance = Math.max(invoiceTotal - newPaid, 0);
-        
-        invoice.totals = {
-          ...invoice.totals,
-          paid: newPaid,
-          balance: newInvoiceBalance
-        };
-        
-        await invoice.save();
-      }
+
+    const idempotencyParsed = parseIdempotencyKeyHeader(req.get('Idempotency-Key'));
+    if (idempotencyParsed.error) {
+      return res.status(400).json({ message: idempotencyParsed.error });
     }
 
-    // Populate and return
+    const requestHash = idempotencyParsed.key
+      ? hashCollectionCreatePayload(value, normalizeInvoiceIdForHash(value.invoiceId))
+      : null;
+
+    const { collection, replay } = await postCollectionWithFinancials({
+      collectionData,
+      appliedAmount,
+      linkedInvoiceId,
+      idempotencyKey: idempotencyParsed.key,
+      requestHash
+    });
+
     const populatedCollection = await Collection.findById(collection._id)
       .populate('customerId', 'name contacts')
       .populate('enteredBy', 'username role')
       .populate('invoiceId', 'billNumber')
       .lean();
 
-    res.status(201).json(populatedCollection);
+    res.status(replay ? 200 : 201).json(populatedCollection);
   } catch (err) {
-    console.error('Error creating collection:', err);
-    console.error('Error details:', {
-      message: err.message,
-      stack: err.stack,
-      body: req.body
-    });
-    res.status(500).json({ 
-      message: 'Failed to create collection',
-      error: process.env.NODE_ENV === 'development' ? err.message : undefined
-    });
+    return handleCollectionRouteError(res, err, 'collection creation');
   }
 });
 
 // PUT /collections/:id - Update a collection
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireBusinessAccess, async (req, res) => {
   try {
     const collection = await Collection.findById(req.params.id);
     if (!collection) {
@@ -223,6 +245,9 @@ router.put('/:id', async (req, res) => {
     const discountErr = assertDiscountWithinAmount(value.amount, value.discount);
     if (discountErr) return res.status(400).json({ message: discountErr });
 
+    const oldInvoiceId = normalizeInvoiceId(collection.invoiceId);
+    const newInvoiceId = normalizeInvoiceId(value.invoiceId);
+
     const oldApplied = collectionAppliedAmount(collection);
     const newApplied = collectionAppliedAmount({
       amount: value.amount,
@@ -230,58 +255,64 @@ router.put('/:id', async (req, res) => {
     });
     const amountDiff = newApplied - oldApplied;
 
-    collection.customerId = value.customerId;
-    collection.amount = value.amount;
-    collection.discount = value.discount ?? 0;
-    collection.paymentMethod = value.paymentMethod || collection.paymentMethod || 'cash';
-    collection.notes = value.notes ?? '';
-    collection.paymentDate = value.paymentDate ? new Date(value.paymentDate) : collection.paymentDate;
-    collection.invoiceId = normalizeInvoiceId(value.invoiceId);
-    await collection.save();
-
-    // Update customer's previous balance and received amount
-    if (amountDiff !== 0) {
-      const customer = await Customer.findById(collection.customerId);
-      if (customer) {
-        // Calculate current previous balance
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const invoices = await Invoice.find({ customerId: collection.customerId }).lean();
-        const previousInvoices = invoices.filter(
-          inv => new Date(inv.issuedAt) < today
-        );
-        const calculatedPreviousBalance = previousInvoices.reduce(
-          (sum, inv) => sum + (inv.totals?.balance || 0),
-          0
-        );
-        
-        const currentPreviousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
-          ? customer.manualPreviousBalance
-          : calculatedPreviousBalance;
-        
-        // Adjust previous balance by the amount difference
-        const newPreviousBalance = Math.max(currentPreviousBalance - amountDiff, 0);
-        customer.manualPreviousBalance = newPreviousBalance;
-        
-        // Update received amount
-        const currentReceived = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined
-          ? customer.manualReceivedAmount
-          : customer.receivedAmount || 0;
-        const newReceivedAmount = currentReceived + amountDiff;
-        customer.manualReceivedAmount = newReceivedAmount;
-        
-        // Recalculate balance
-        const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined
-          ? customer.manualTotal
-          : customer.total || 0;
-        const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
-        customer.manualBalance = newBalance;
-        
-        await customer.save();
-      }
+    const customerGuard = assertCollectionCustomerIdUnchanged(
+      collection.customerId,
+      value.customerId
+    );
+    if (!customerGuard.ok) {
+      return ownershipValidationFailureResponse(res, customerGuard);
     }
 
-    // Populate and return
+    const ownershipCheck = await validateLinkedCollectionInvoice(
+      collection.customerId,
+      value.invoiceId
+    );
+    if (!ownershipCheck.ok) {
+      return ownershipValidationFailureResponse(res, ownershipCheck);
+    }
+
+    const invoiceDeltas = planLinkedCollectionPutInvoiceDeltas(
+      oldInvoiceId,
+      newInvoiceId,
+      oldApplied,
+      newApplied
+    );
+
+    const updates = {
+      customerId: value.customerId,
+      amount: value.amount,
+      discount: value.discount ?? 0,
+      paymentMethod: value.paymentMethod || collection.paymentMethod || 'cash',
+      notes: value.notes ?? '',
+      paymentDate: value.paymentDate ? new Date(value.paymentDate) : collection.paymentDate,
+      invoiceId: normalizeInvoiceId(value.invoiceId)
+    };
+
+    const expectedVersion = collection.__v;
+
+    await assertCollectionFinancialMutationsAllowed();
+
+    if (useCollectionFinancialTransactionPath()) {
+      await runCollectionFinancialTransaction((session) =>
+        putCollectionFinancialTransactional({
+          collectionId: collection._id,
+          expectedVersion,
+          updates,
+          amountDiff,
+          invoiceDeltas,
+          session
+        })
+      );
+    } else {
+      await putCollectionFinancialSequential({
+        collectionId: collection._id,
+        expectedVersion,
+        updates,
+        amountDiff,
+        invoiceDeltas
+      });
+    }
+
     const populatedCollection = await Collection.findById(collection._id)
       .populate('customerId', 'name contacts')
       .populate('enteredBy', 'username role')
@@ -290,13 +321,12 @@ router.put('/:id', async (req, res) => {
 
     res.json(populatedCollection);
   } catch (err) {
-    console.error('Error updating collection:', err);
-    res.status(500).json({ message: 'Failed to update collection' });
+    return handleCollectionRouteError(res, err, 'collection update');
   }
 });
 
 // DELETE /collections/:id - Delete a collection
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireBusinessAccess, async (req, res) => {
   try {
     const collection = await Collection.findById(req.params.id);
     if (!collection) {
@@ -304,74 +334,22 @@ router.delete('/:id', async (req, res) => {
     }
 
     const applied = collectionAppliedAmount(collection);
+    const linkedInvoiceId = normalizeInvoiceId(collection.invoiceId);
 
-    // Restore customer's previous balance and received amount
-    const customer = await Customer.findById(collection.customerId);
-    if (customer) {
-      // Calculate current previous balance
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const invoices = await Invoice.find({ customerId: collection.customerId }).lean();
-      const previousInvoices = invoices.filter(
-        inv => new Date(inv.issuedAt) < today
+    await assertCollectionFinancialMutationsAllowed();
+
+    if (useCollectionFinancialTransactionPath()) {
+      await runCollectionFinancialTransaction((session) =>
+        deleteCollectionFinancialTransactional(collection, applied, linkedInvoiceId, session)
       );
-      const calculatedPreviousBalance = previousInvoices.reduce(
-        (sum, inv) => sum + (inv.totals?.balance || 0),
-        0
-      );
-      
-      const currentPreviousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
-        ? customer.manualPreviousBalance
-        : calculatedPreviousBalance;
-      
-      // Restore previous balance (add back the collection amount)
-      const newPreviousBalance = currentPreviousBalance + applied;
-      customer.manualPreviousBalance = newPreviousBalance;
-      
-      // Update received amount (subtract the collection amount)
-      const currentReceived = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined
-        ? customer.manualReceivedAmount
-        : customer.receivedAmount || 0;
-      
-      const newReceivedAmount = Math.max(currentReceived - applied, 0);
-      customer.manualReceivedAmount = newReceivedAmount;
-      
-      // Recalculate balance
-      const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined
-        ? customer.manualTotal
-        : customer.total || 0;
-      const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
-      customer.manualBalance = newBalance;
-      
-      await customer.save();
+    } else {
+      await deleteCollectionFinancialSequential(collection, applied, linkedInvoiceId);
     }
 
-    // If collection was for an invoice, update invoice
-    if (collection.invoiceId) {
-      const invoice = await Invoice.findById(collection.invoiceId);
-      if (invoice) {
-        const currentPaid = invoice.totals?.paid || 0;
-        const newPaid = Math.max(currentPaid - applied, 0);
-        const invoiceTotal = invoice.totals?.total || 0;
-        const newInvoiceBalance = Math.max(invoiceTotal - newPaid, 0);
-        
-        invoice.totals = {
-          ...invoice.totals,
-          paid: newPaid,
-          balance: newInvoiceBalance
-        };
-        
-        await invoice.save();
-      }
-    }
-
-    await Collection.findByIdAndDelete(req.params.id);
     res.json({ message: 'Collection deleted successfully' });
   } catch (err) {
-    console.error('Error deleting collection:', err);
-    res.status(500).json({ message: 'Failed to delete collection' });
+    return handleCollectionRouteError(res, err, 'collection deletion');
   }
 });
 
 export default router;
-

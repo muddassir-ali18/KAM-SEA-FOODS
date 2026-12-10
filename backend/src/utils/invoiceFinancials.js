@@ -58,6 +58,77 @@ export function outstandingFromStoredTotals(totals = {}) {
 }
 
 /**
+ * Bill amount due on a stored invoice row (same grand-total source as payment recomputeTotals).
+ */
+export function storedInvoiceGrandTotal(invoice) {
+  const totals = invoice?.totals || {};
+  if (totals.grandTotal != null && totals.grandTotal !== undefined) {
+    return Number(totals.grandTotal) || 0;
+  }
+  return buildInvoiceTotals({
+    items: invoice?.items || [],
+    expense: totals.expense ?? invoice?.expense ?? 0,
+    previousBalance: totals.previousBalance ?? 0,
+    paid: 0
+  }).grandTotal;
+}
+
+/**
+ * Linked collection payment: set paid and balance from stored grand total minus paid.
+ */
+export function invoiceTotalsAfterLinkedCollectionPayment(invoice, paidAmount) {
+  const grand = storedInvoiceGrandTotal(invoice);
+  const paid = Number(paidAmount) || 0;
+  const balance = Math.max(grand - paid, 0);
+  return {
+    paid,
+    balance,
+    totalBalance: balance
+  };
+}
+
+/**
+ * Adjust invoice paid by a linked collection delta (POST +, DELETE -, PUT diff).
+ */
+export function invoiceTotalsAfterLinkedCollectionDelta(invoice, paidDelta) {
+  const currentPaid = invoice?.totals?.paid || 0;
+  const newPaid = Math.max(currentPaid + (Number(paidDelta) || 0), 0);
+  return invoiceTotalsAfterLinkedCollectionPayment(invoice, newPaid);
+}
+
+/**
+ * PUT /collections: invoice paid deltas (old invoice first, then new; never double-count one collection).
+ */
+export function planLinkedCollectionPutInvoiceDeltas(
+  oldInvoiceId,
+  newInvoiceId,
+  oldApplied,
+  newApplied
+) {
+  const oldId = oldInvoiceId != null && oldInvoiceId !== '' ? String(oldInvoiceId) : null;
+  const newId = newInvoiceId != null && newInvoiceId !== '' ? String(newInvoiceId) : null;
+  const oldA = Number(oldApplied) || 0;
+  const newA = Number(newApplied) || 0;
+  const deltas = [];
+
+  if (oldId && newId && oldId === newId) {
+    const diff = newA - oldA;
+    if (diff !== 0) {
+      deltas.push({ invoiceId: oldId, paidDelta: diff });
+    }
+    return deltas;
+  }
+
+  if (oldId && oldA !== 0) {
+    deltas.push({ invoiceId: oldId, paidDelta: -oldA });
+  }
+  if (newId && newA !== 0) {
+    deltas.push({ invoiceId: newId, paidDelta: newA });
+  }
+  return deltas;
+}
+
+/**
  * Invoices strictly before issue date (midnight), optionally excluding one id.
  */
 export function selectPreviousInvoicesBeforeIssue(

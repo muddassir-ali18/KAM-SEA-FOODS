@@ -25,6 +25,7 @@ import collectionRoutes from './routes/collections.js';
 import { authMiddleware } from './middleware/auth.js';
 import { requireBusinessAccess } from './middleware/roles.js';
 import { validateProductionEnv } from './utils/validateEnv.js';
+import { logProductionFinancialTransactionConfiguration } from './utils/collectionTransactionConfig.js';
 import { initializeReminderCron } from './services/reminderCron.js';
 
 const app = express();
@@ -106,6 +107,7 @@ app.use((err, _req, res, _next) => {
 async function start() {
   try {
     validateProductionEnv();
+    logProductionFinancialTransactionConfiguration();
   } catch (err) {
     console.error('Invalid production configuration', err);
     process.exit(1);
@@ -118,7 +120,9 @@ async function start() {
   try {
     await mongoose.connect(MONGO_URI, {
       maxPoolSize: 10,
-      serverSelectionTimeoutMS: 30000
+      serverSelectionTimeoutMS: 30000,
+      autoIndex: false,
+      autoCreate: false
     });
     console.log('Connected to MongoDB');
 

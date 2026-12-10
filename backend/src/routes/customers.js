@@ -10,11 +10,14 @@ import {
   buildSingleCustomerFinancials,
   buildCustomerPaginationMeta,
   customerListProjections,
-  getTodayMidnightMs,
-  indexCollectionAmountsByCustomer,
   indexInvoicesByCustomer,
-  parseCustomerListQuery
+  classifyCollectionInvoiceLink,
+  isUnlinkedCollection,
+  parseCustomerListQuery,
+  resolveExistingInvoiceIds,
+  sumUnlinkedAppliedByCustomer
 } from '../utils/customerFinancials.js';
+import { customerPayloadTouchesManualFinancials } from '../utils/customerFinancialConcurrency.js';
 
 const router = express.Router();
 router.use(blockStaffWrites);
@@ -66,29 +69,32 @@ function customerBaseQuery() {
 }
 
 async function loadInvoiceCollectionMaps(customerIds = null) {
-  const invoiceFilter = customerIds?.length ? { customerId: { $in: customerIds } } : {};
-  const collectionFilter = customerIds?.length ? { customerId: { $in: customerIds } } : {};
+  if (Array.isArray(customerIds) && customerIds.length === 0) {
+    return { invoicesByCustomer: new Map(), collectionsByCustomer: new Map() };
+  }
 
-  const [allInvoices, allCollections] = await Promise.all([
-    Invoice.find(invoiceFilter).select(customerListProjections.invoice).lean(),
-    Collection.find(collectionFilter).select(customerListProjections.collection).lean()
-  ]);
+  const invoiceFilter = customerIds?.length ? { customerId: { $in: customerIds } } : {};
+  const allInvoices = await Invoice.find(invoiceFilter).select(customerListProjections.invoice).lean();
+  const collectionsByCustomer = await sumUnlinkedAppliedByCustomer(
+    customerIds?.length ? customerIds : null,
+    allInvoices
+  );
 
   return {
     invoicesByCustomer: indexInvoicesByCustomer(allInvoices),
-    collectionsByCustomer: indexCollectionAmountsByCustomer(allCollections)
+    collectionsByCustomer
   };
 }
 
 async function attachFinancials(customers, customerIds = null) {
-  const todayMs = getTodayMidnightMs();
+  const financialRefDate = new Date();
   const ids = customerIds || customers.map((c) => c._id);
   const { invoicesByCustomer, collectionsByCustomer } = await loadInvoiceCollectionMaps(ids);
   return buildCustomerFinancials(
     customers,
     invoicesByCustomer,
     collectionsByCustomer,
-    todayMs
+    financialRefDate
   );
 }
 
@@ -153,23 +159,34 @@ router.get('/:id/financials', async (req, res) => {
       return res.status(404).json({ message: 'Customer not found' });
     }
 
-    const todayMs = getTodayMidnightMs();
+    const financialRefDate = new Date();
     const [invoices, collections] = await Promise.all([
       Invoice.find({ customerId: id }).select(customerListProjections.invoice).lean(),
       Collection.find({ customerId: id }).select(customerListProjections.collection).lean()
     ]);
 
+    const existingInvoiceIds = await resolveExistingInvoiceIds(collections, invoices);
     const customerWithFinancials = buildSingleCustomerFinancials(
       customer,
       invoices,
       collections,
-      todayMs
+      financialRefDate,
+      existingInvoiceIds
     );
 
     res.json({
       ...customerWithFinancials,
       invoices: invoices.sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt)),
-      collections: collections.sort((a, b) => new Date(b.paymentDate) - new Date(a.paymentDate))
+      collections: collections
+        .map((col) => {
+          const invoiceLinkClassification = classifyCollectionInvoiceLink(col, existingInvoiceIds);
+          return {
+            ...col,
+            invoiceLinkClassification,
+            countsAsUnlinkedReceipt: invoiceLinkClassification === 'unlinked'
+          };
+        })
+        .sort((a, b) => new Date(b.paymentDate) - new Date(a.paymentDate))
     });
   } catch (error) {
     console.error('Error fetching customer financials:', error);
@@ -239,6 +256,24 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const { error, value } = schema.validate(req.body);
   if (error) return res.status(400).json({ message: error.message });
+
+  const existing = await Customer.findById(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ message: 'Customer not found' });
+  }
+
+  if (customerPayloadTouchesManualFinancials(value)) {
+    const updated = await Customer.findOneAndUpdate(
+      { _id: req.params.id, __v: existing.__v },
+      { $set: value, $inc: { __v: 1 } },
+      { new: true, runValidators: true }
+    );
+    if (!updated) {
+      return res.status(409).json({ message: 'Customer was modified concurrently' });
+    }
+    return res.json(updated);
+  }
+
   const customer = await Customer.findByIdAndUpdate(req.params.id, value, { new: true });
   res.json(customer);
 });

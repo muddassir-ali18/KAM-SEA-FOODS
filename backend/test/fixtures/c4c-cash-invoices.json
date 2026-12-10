@@ -1,0 +1,284 @@
+[
+  {
+    "billNumber": "1",
+    "paid": 4500,
+    "balance": 0,
+    "grandTotal": 4500
+  },
+  {
+    "billNumber": "3",
+    "paid": 5250,
+    "balance": 0,
+    "grandTotal": 5250
+  },
+  {
+    "billNumber": "4",
+    "paid": 4350,
+    "balance": 0,
+    "grandTotal": 4350
+  },
+  {
+    "billNumber": "5",
+    "paid": 3560,
+    "balance": 0,
+    "grandTotal": 3560
+  },
+  {
+    "billNumber": "6",
+    "paid": 900,
+    "balance": 0,
+    "grandTotal": 900
+  },
+  {
+    "billNumber": "7",
+    "paid": 900,
+    "balance": 0,
+    "grandTotal": 900
+  },
+  {
+    "billNumber": "8",
+    "paid": 640,
+    "balance": 0,
+    "grandTotal": 640
+  },
+  {
+    "billNumber": "9",
+    "paid": 450,
+    "balance": 0,
+    "grandTotal": 450
+  },
+  {
+    "billNumber": "10",
+    "paid": 1430,
+    "balance": 0,
+    "grandTotal": 1430
+  },
+  {
+    "billNumber": "11",
+    "paid": 600,
+    "balance": 0,
+    "grandTotal": 600
+  },
+  {
+    "billNumber": "12",
+    "paid": 600,
+    "balance": 0,
+    "grandTotal": 600
+  },
+  {
+    "billNumber": "13",
+    "paid": 120,
+    "balance": 0,
+    "grandTotal": 120
+  },
+  {
+    "billNumber": "14",
+    "paid": 350,
+    "balance": 0,
+    "grandTotal": 350
+  },
+  {
+    "billNumber": "15",
+    "paid": 700,
+    "balance": 0,
+    "grandTotal": 700
+  },
+  {
+    "billNumber": "16",
+    "paid": 300,
+    "balance": 0,
+    "grandTotal": 300
+  },
+  {
+    "billNumber": "17",
+    "paid": 1200,
+    "balance": 0,
+    "grandTotal": 1200
+  },
+  {
+    "billNumber": "18",
+    "paid": 1440,
+    "balance": 0,
+    "grandTotal": 1440
+  },
+  {
+    "billNumber": "19",
+    "paid": 480,
+    "balance": 0,
+    "grandTotal": 480
+  },
+  {
+    "billNumber": "20",
+    "paid": 2890,
+    "balance": 0,
+    "grandTotal": 2890
+  },
+  {
+    "billNumber": "21",
+    "paid": 300,
+    "balance": 0,
+    "grandTotal": 300
+  },
+  {
+    "billNumber": "22",
+    "paid": 5800,
+    "balance": 0,
+    "grandTotal": 5800
+  },
+  {
+    "billNumber": "23",
+    "paid": 1375,
+    "balance": 0,
+    "grandTotal": 1375
+  },
+  {
+    "billNumber": "24",
+    "paid": 2400,
+    "balance": 0,
+    "grandTotal": 2400
+  },
+  {
+    "billNumber": "25",
+    "paid": 4160,
+    "balance": 0,
+    "grandTotal": 4160
+  },
+  {
+    "billNumber": "26",
+    "paid": 2530,
+    "balance": 0,
+    "grandTotal": 2530
+  },
+  {
+    "billNumber": "27",
+    "paid": 1100,
+    "balance": 0,
+    "grandTotal": 1100
+  },
+  {
+    "billNumber": "28",
+    "paid": 950,
+    "balance": 0,
+    "grandTotal": 950
+  },
+  {
+    "billNumber": "29",
+    "paid": 1050,
+    "balance": 0,
+    "grandTotal": 1050
+  },
+  {
+    "billNumber": "30",
+    "paid": 495,
+    "balance": 0,
+    "grandTotal": 495
+  },
+  {
+    "billNumber": "31",
+    "paid": 1760,
+    "balance": 0,
+    "grandTotal": 1760
+  },
+  {
+    "billNumber": "32",
+    "paid": 2950,
+    "balance": 0,
+    "grandTotal": 2950
+  },
+  {
+    "billNumber": "33",
+    "paid": 1930,
+    "balance": 0,
+    "grandTotal": 1930
+  },
+  {
+    "billNumber": "67",
+    "paid": 380,
+    "balance": 0,
+    "grandTotal": 380
+  },
+  {
+    "billNumber": "68",
+    "paid": 1500,
+    "balance": 0,
+    "grandTotal": 1500
+  },
+  {
+    "billNumber": "69",
+    "paid": 450,
+    "balance": 0,
+    "grandTotal": 450
+  },
+  {
+    "billNumber": "70",
+    "paid": 2400,
+    "balance": 0,
+    "grandTotal": 2400
+  },
+  {
+    "billNumber": "71",
+    "paid": 1930,
+    "balance": 0,
+    "grandTotal": 1930
+  },
+  {
+    "billNumber": "72",
+    "paid": 11700,
+    "balance": 0,
+    "grandTotal": 11700
+  },
+  {
+    "billNumber": "73",
+    "paid": 5240,
+    "balance": 0,
+    "grandTotal": 5240
+  },
+  {
+    "billNumber": "74",
+    "paid": 2840,
+    "balance": 0,
+    "grandTotal": 2840
+  },
+  {
+    "billNumber": "75",
+    "paid": 3600,
+    "balance": 0,
+    "grandTotal": 3600
+  },
+  {
+    "billNumber": "76",
+    "paid": 1900,
+    "balance": 0,
+    "grandTotal": 1900
+  },
+  {
+    "billNumber": "77",
+    "paid": 900,
+    "balance": 0,
+    "grandTotal": 900
+  },
+  {
+    "billNumber": "78",
+    "paid": 840,
+    "balance": 0,
+    "grandTotal": 840
+  },
+  {
+    "billNumber": "79",
+    "paid": 1850,
+    "balance": 0,
+    "grandTotal": 1850
+  },
+  {
+    "billNumber": "80",
+    "paid": 3695,
+    "balance": 0,
+    "grandTotal": 3695
+  },
+  {
+    "billNumber": "93",
+    "paid": 5360,
+    "balance": 0,
+    "grandTotal": 5360
+  }
+]

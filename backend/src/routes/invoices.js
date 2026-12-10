@@ -2,11 +2,34 @@ import express from 'express';
 import Joi from 'joi';
 import Invoice from '../models/Invoice.js';
 import Payment from '../models/Payment.js';
+import Collection from '../models/Collection.js';
 import { adjustStockForItems } from '../utils/stockAdjust.js';
 import {
   buildInvoiceTotals,
   getCustomerPreviousBalanceBeforeInvoice
 } from '../utils/invoiceFinancials.js';
+import {
+  canonicalInvoiceBalance,
+  derivePaymentStatus,
+  hasUnexplainedStoredCustomerPaid,
+  recomputeInvoiceTotalsCanonical,
+  sumLinkedCollectionAppliedForInvoice,
+  sumPaymentAmountForInvoice
+} from '../utils/invoiceCanonicalFinancials.js';
+import { HistoricalPaidReceiptMutationBlockedError } from '../utils/invoiceReceiptMutationGuard.js';
+import { roundCustomerMoney } from '../utils/customerFinancials.js';
+import {
+  deleteInvoiceFinancial,
+  InvoiceDeletionReceiptConflictError
+} from '../utils/invoiceDeleteFinancial.js';
+import {
+  HistoricalCashInvoicePaymentBlockedError,
+  InvoiceNotFoundError,
+  InvoiceVersionConflictError,
+  postInvoicePaymentFinancial
+} from '../utils/invoicePaymentFinancial.js';
+import { UnexplainedStoredInvoicePaidError } from '../utils/invoiceCanonicalFinancials.js';
+import { ReceiptReferenceConflictError } from '../utils/receiptIdentity.js';
 import {
   buildPaginationMeta,
   enrichInvoiceListDocuments,
@@ -306,7 +329,8 @@ router.post('/', async (req, res) => {
     );
   }
 
-  const paidAmount = value.paid || 0;
+  // Customer invoices: paid is receipt-driven only (C4-B3). Cash sales may still carry request paid.
+  const paidAmount = value.customerId ? 0 : value.paid || 0;
   let totals = buildInvoiceTotals({
     items: value.items,
     expense: value.expense || 0,
@@ -348,14 +372,12 @@ router.post('/', async (req, res) => {
     }
   }
   
-  if (value.status === 'paid') {
-    totals.paid = totals.grandTotal;
-    totals.balance = 0;
-    totals.totalBalance = 0;
-  } else if (value.status === 'partial' && paidAmount > 0) {
-    totals.paid = Math.min(paidAmount, totals.grandTotal);
-    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
-    totals.totalBalance = totals.balance;
+  // The paid field is the settled amount. Status must not invent one.
+  totals.paid = paidAmount;
+  totals.balance = canonicalInvoiceBalance(totals.grandTotal, totals.paid);
+  totals.totalBalance = totals.balance;
+  if (value.status !== 'draft') {
+    value.status = derivePaymentStatus(value.status, totals.grandTotal, totals.paid);
   }
   
   // Auto-generate bill number if not provided
@@ -417,67 +439,6 @@ router.post('/', async (req, res) => {
     .populate('createdBy', 'username role')
     .lean();
 
-  // If paid amount > 0 and customerId exists, automatically create a collection entry
-  if (paidAmount > 0 && value.customerId) {
-    try {
-      const Collection = (await import('../models/Collection.js')).default;
-      const collection = new Collection({
-        customerId: value.customerId,
-        amount: paidAmount,
-        paymentDate: value.issuedAt || new Date(),
-        paymentMethod: 'cash', // Default to cash, can be updated later
-        notes: `Auto-created from invoice ${invoice.billNumber || invoice._id}`,
-        invoiceId: invoice._id,
-        enteredBy: userId
-      });
-      await collection.save();
-      
-      // Update customer's previous balance and received amount
-      const Customer = (await import('../models/Customer.js')).default;
-      const customer = await Customer.findById(value.customerId);
-      if (customer) {
-        // Calculate current previous balance
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const allInvoices = await Invoice.find({ customerId: value.customerId }).lean();
-        const previousInvoices = allInvoices.filter(
-          inv => new Date(inv.issuedAt) < today
-        );
-        const calculatedPreviousBalance = previousInvoices.reduce(
-          (sum, inv) => sum + (inv.totals?.balance || 0),
-          0
-        );
-        
-        const currentPreviousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
-          ? customer.manualPreviousBalance
-          : calculatedPreviousBalance;
-        
-        // Deduct collection amount from previous balance
-        const newPreviousBalance = Math.max(currentPreviousBalance - paidAmount, 0);
-        customer.manualPreviousBalance = newPreviousBalance;
-        
-        // Update received amount
-        const currentReceived = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined
-          ? customer.manualReceivedAmount
-          : customer.receivedAmount || 0;
-        const newReceivedAmount = currentReceived + paidAmount;
-        customer.manualReceivedAmount = newReceivedAmount;
-        
-        // Recalculate balance
-        const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined
-          ? customer.manualTotal
-          : customer.total || 0;
-        const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
-        customer.manualBalance = newBalance;
-        
-        await customer.save();
-      }
-    } catch (err) {
-      console.error('Error creating automatic collection from invoice:', err);
-      // Don't fail invoice creation if collection creation fails
-    }
-  }
-  
   // Send purchase confirmation messages (WhatsApp via Twilio + SMS via Indian provider) asynchronously
   if (populatedInvoice.customerId?.contacts?.phone) {
     try {
@@ -594,6 +555,7 @@ router.put('/:id', async (req, res) => {
   // Get existing invoice to preserve paid amount and check status change
   const existingInvoice = await Invoice.findById(req.params.id);
   if (!existingInvoice) return res.status(404).json({ message: 'Invoice not found' });
+  const expectedInvoiceVersion = existingInvoice.__v;
   
   // Prevent editing finalized invoices, except cash sales (no customer)
   const isCashSale = !existingInvoice.customerId;
@@ -622,8 +584,46 @@ router.put('/:id', async (req, res) => {
     );
   }
 
+  const requestedStatus = value.status || existingInvoice.status;
+  // A draft, sent, or overdue edit must not rewrite paid from the request body.
+  // That would replace receipt totals or race with a Collection. Explicit paid/partial
+  // submissions still carry the paid amount; status alone does not invent one.
   let paidSeed = existingInvoice.totals?.paid || 0;
-  if (value.paid !== undefined) paidSeed = value.paid;
+  if (
+    isCashSale &&
+    (requestedStatus === 'paid' || requestedStatus === 'partial') &&
+    value.paid !== undefined
+  ) {
+    paidSeed = value.paid;
+  }
+
+  const [existingPayments, existingCollections] = await Promise.all([
+    sumPaymentAmountForInvoice(existingInvoice._id),
+    sumLinkedCollectionAppliedForInvoice(existingInvoice._id)
+  ]);
+  const previousPaidRounded = roundCustomerMoney(existingInvoice.totals?.paid);
+  const paidSeedRounded = roundCustomerMoney(paidSeed);
+  if (
+    isCashSale &&
+    previousPaidRounded > 0 &&
+    existingPayments.count === 0 &&
+    existingCollections.count === 0 &&
+    paidSeedRounded !== previousPaidRounded
+  ) {
+    return res.status(409).json({ message: new HistoricalCashInvoicePaymentBlockedError().message });
+  }
+  if (
+    existingInvoice.customerId &&
+    hasUnexplainedStoredCustomerPaid(
+      existingInvoice,
+      existingPayments.count,
+      existingCollections.count,
+      existingPayments.total + existingCollections.total
+    ) &&
+    paidSeedRounded !== previousPaidRounded
+  ) {
+    return res.status(409).json({ message: new HistoricalPaidReceiptMutationBlockedError().message });
+  }
 
   let totals = buildInvoiceTotals({
     items,
@@ -632,40 +632,14 @@ router.put('/:id', async (req, res) => {
     paid: paidSeed
   });
 
-  const previousStatus = existingInvoice.status;
-  const newStatus = value.status || existingInvoice.status;
+  totals.paid = paidSeed;
+  totals.balance = canonicalInvoiceBalance(totals.grandTotal, totals.paid);
+  totals.totalBalance = totals.balance;
 
-  if (newStatus === 'paid') {
-    totals.paid = totals.grandTotal;
-    totals.balance = 0;
-    totals.totalBalance = 0;
-  } else if (newStatus === 'partial') {
-    if (value.paid !== undefined) {
-      totals.paid = Math.min(value.paid, totals.grandTotal);
-    } else {
-      totals.paid = existingInvoice.totals?.paid || 0;
-    }
-    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
-    totals.totalBalance = totals.balance;
-  } else if (previousStatus === 'paid' && newStatus !== 'paid') {
-    totals.paid = existingInvoice.totals?.paid || totals.grandTotal;
-    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
-    totals.totalBalance = totals.balance;
-  } else {
-    totals.paid = existingInvoice.totals?.paid || 0;
-    totals.balance = Math.max(totals.grandTotal - totals.paid, 0);
-    totals.totalBalance = totals.balance;
-  }
+  value.status = requestedStatus === 'draft'
+    ? 'draft'
+    : derivePaymentStatus(requestedStatus, totals.grandTotal, totals.paid);
   
-  // Ensure status is set
-  if (!value.status) {
-    value.status = existingInvoice.status;
-  }
-  
-  const previousPaid = existingInvoice.totals?.paid || 0;
-  const newPaid = totals.paid || 0;
-  const paidDiff = newPaid - previousPaid;
-
   if (value.items && value.items.length > 0) {
     value.items = items;
     try {
@@ -676,107 +650,80 @@ router.put('/:id', async (req, res) => {
     }
   }
 
-  const invoice = await Invoice.findByIdAndUpdate(
-    req.params.id,
-    { ...value, totals },
-    { new: true }
-  )
+  const updatedInvoice = await Invoice.findOneAndUpdate(
+    { _id: req.params.id, __v: expectedInvoiceVersion },
+    { $set: { ...value, totals, expense }, $inc: { __v: 1 } },
+    { new: true, runValidators: true }
+  );
+
+  if (!updatedInvoice) {
+    return res.status(409).json({ message: 'Invoice was modified concurrently' });
+  }
+
+  if (updatedInvoice.customerId) {
+    const hasReceipts =
+      (await Payment.exists({ invoiceId: updatedInvoice._id })) ||
+      (await Collection.exists({ invoiceId: updatedInvoice._id }));
+    if (hasReceipts) {
+      try {
+        await recomputeInvoiceTotalsCanonical(updatedInvoice._id);
+      } catch (err) {
+        if (
+          err instanceof UnexplainedStoredInvoicePaidError ||
+          err instanceof HistoricalPaidReceiptMutationBlockedError ||
+          err.statusCode === 409
+        ) {
+          return res.status(409).json({ message: err.message });
+        }
+        throw err;
+      }
+    }
+  }
+
+  const refreshedInvoice = await Invoice.findById(updatedInvoice._id)
     .populate('customerId', 'name contacts')
     .populate('createdBy', 'username role')
     .lean();
   
-  // If paid amount increased, automatically create/update collection entry
-  if (paidDiff > 0) {
-    try {
-      const Collection = (await import('../models/Collection.js')).default;
-      // Check if a collection already exists for this invoice
-      let collection = await Collection.findOne({ invoiceId: req.params.id });
-      
-      if (collection) {
-        // Update existing collection amount
-        const currentAmount = collection.amount || 0;
-        collection.amount = currentAmount + paidDiff;
-        await collection.save();
-      } else {
-        // Create new collection entry for the difference
-        collection = new Collection({
-          customerId: invoice.customerId._id || invoice.customerId,
-          amount: paidDiff,
-          paymentDate: invoice.issuedAt || new Date(),
-          paymentMethod: 'cash',
-          notes: `Auto-created from invoice ${invoice.billNumber || req.params.id}`,
-          invoiceId: req.params.id,
-          enteredBy: req.user?.id
-        });
-        await collection.save();
-      }
-      
-      // Update customer's previous balance and received amount
-      const Customer = (await import('../models/Customer.js')).default;
-      const customer = await Customer.findById(invoice.customerId._id || invoice.customerId);
-      if (customer) {
-        // Calculate current previous balance
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const allInvoices = await Invoice.find({ 
-          customerId: invoice.customerId._id || invoice.customerId 
-        }).lean();
-        const previousInvoices = allInvoices.filter(
-          inv => new Date(inv.issuedAt) < today
-        );
-        const calculatedPreviousBalance = previousInvoices.reduce(
-          (sum, inv) => sum + (inv.totals?.balance || 0),
-          0
-        );
-        
-        const currentPreviousBalance = customer.manualPreviousBalance !== null && customer.manualPreviousBalance !== undefined
-          ? customer.manualPreviousBalance
-          : calculatedPreviousBalance;
-        
-        // Adjust previous balance by the paid difference
-        const newPreviousBalance = Math.max(currentPreviousBalance - paidDiff, 0);
-        customer.manualPreviousBalance = newPreviousBalance;
-        
-        // Update received amount
-        const currentReceived = customer.manualReceivedAmount !== null && customer.manualReceivedAmount !== undefined
-          ? customer.manualReceivedAmount
-          : customer.receivedAmount || 0;
-        const newReceivedAmount = currentReceived + paidDiff;
-        customer.manualReceivedAmount = newReceivedAmount;
-        
-        // Recalculate balance
-        const currentTotal = customer.manualTotal !== null && customer.manualTotal !== undefined
-          ? customer.manualTotal
-          : customer.total || 0;
-        const newBalance = Math.max(currentTotal - newReceivedAmount, 0);
-        customer.manualBalance = newBalance;
-        
-        await customer.save();
-      }
-    } catch (err) {
-      console.error('Error creating/updating automatic collection from invoice:', err);
-      // Don't fail invoice update if collection creation fails
-    }
-  }
-  
   // If invoice is fully paid (balance = 0), reminders will automatically stop
   // The cron job checks for balance > 0, so paid invoices won't receive reminders
   
-  res.json(invoice);
+  res.json(refreshedInvoice);
 });
 
 router.delete('/:id', async (req, res) => {
-  const existingInvoice = await Invoice.findById(req.params.id);
-  if (existingInvoice?.items?.length) {
-    try {
-      await adjustStockForItems(existingInvoice.items, 'restore');
-    } catch (err) {
-      console.error('Error restoring stock for deleted invoice:', err);
+  try {
+    const existingInvoice = await Invoice.findById(req.params.id);
+    if (!existingInvoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
     }
+
+    await deleteInvoiceFinancial(req.params.id);
+
+    if (existingInvoice.items?.length) {
+      try {
+        await adjustStockForItems(existingInvoice.items, 'restore');
+      } catch (err) {
+        console.error('Error restoring stock for deleted invoice:', err);
+      }
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.statusCode === 503) {
+      return res.status(503).json({ message: err.message });
+    }
+    if (err instanceof InvoiceNotFoundError || err.statusCode === 404) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+    if (err instanceof InvoiceDeletionReceiptConflictError || err.statusCode === 409) {
+      return res.status(409).json({ message: err.message });
+    }
+    if (err instanceof InvoiceVersionConflictError) {
+      return res.status(409).json({ message: err.message });
+    }
+    console.error('Invoice delete failed:', err);
+    return res.status(500).json({ message: 'Failed to delete invoice' });
   }
-  await Invoice.findByIdAndDelete(req.params.id);
-  await Payment.deleteMany({ invoiceId: req.params.id });
-  res.json({ ok: true });
 });
 
 // POST /invoices/finalize-drafts - Finalize all draft invoices from previous day (1.3)
@@ -831,39 +778,45 @@ router.post('/finalize-drafts', async (req, res) => {
 });
 
 router.post('/:id/payments', async (req, res) => {
-  const paymentSchema = Joi.object({
-    amount: Joi.number().positive().required(),
-    method: Joi.string().valid('cash', 'card', 'bank', 'online').default('cash'),
-    paidAt: Joi.date()
-  });
-  const { error, value } = paymentSchema.validate(req.body);
-  if (error) return res.status(400).json({ message: error.message });
-  const payment = await Payment.create({ invoiceId: req.params.id, ...value });
-  await recomputeTotals(req.params.id);
-  res.status(201).json(payment);
+  try {
+    const paymentSchema = Joi.object({
+      amount: Joi.number().positive().required(),
+      method: Joi.string().valid('cash', 'card', 'bank', 'online').default('cash'),
+      paidAt: Joi.date(),
+      receiptReference: Joi.string().trim().max(128).allow(null, '').optional()
+    });
+    const { error, value } = paymentSchema.validate(req.body);
+    if (error) return res.status(400).json({ message: error.message });
+
+    const payment = await postInvoicePaymentFinancial(req.params.id, value);
+    res.status(201).json(payment);
+  } catch (err) {
+    if (err.statusCode === 503) {
+      return res.status(503).json({ message: err.message });
+    }
+    if (err instanceof InvoiceNotFoundError || err.statusCode === 404) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+    if (err instanceof ReceiptReferenceConflictError) {
+      return res.status(409).json({ message: err.message });
+    }
+    if (err instanceof HistoricalCashInvoicePaymentBlockedError) {
+      return res.status(409).json({ message: err.message });
+    }
+    if (err instanceof HistoricalPaidReceiptMutationBlockedError) {
+      return res.status(409).json({ message: err.message });
+    }
+    if (err instanceof InvoiceVersionConflictError || err.statusCode === 409) {
+      return res.status(409).json({ message: err.message || 'Invoice was modified concurrently' });
+    }
+    console.error('Payment create failed:', err);
+    return res.status(500).json({ message: 'Failed to record payment', error: err.message });
+  }
 });
 
+/** Payment and collection writers share this recompute. It is not a second paid formula. */
 async function recomputeTotals(invoiceId) {
-  const invoice = await Invoice.findById(invoiceId);
-  if (!invoice) return;
-  const payments = await Payment.aggregate([
-    { $match: { invoiceId: invoice._id } },
-    { $group: { _id: null, amount: { $sum: '$amount' } } }
-  ]);
-  const paid = payments[0]?.amount || 0;
-  const grand =
-    invoice.totals?.grandTotal != null
-      ? invoice.totals.grandTotal
-      : buildInvoiceTotals({
-          items: invoice.items || [],
-          expense: invoice.totals?.expense ?? invoice.expense ?? 0,
-          previousBalance: invoice.totals?.previousBalance ?? 0,
-          paid: 0
-        }).grandTotal;
-  invoice.totals.paid = paid;
-  invoice.totals.balance = Math.max(grand - paid, 0);
-  invoice.totals.totalBalance = invoice.totals.balance;
-  await invoice.save();
+  await recomputeInvoiceTotalsCanonical(invoiceId, {});
 }
 
 export default router;

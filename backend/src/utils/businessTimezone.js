@@ -67,3 +67,10 @@ export function isIssuedOnBusinessDay(issuedAt, dayRef = new Date()) {
   const t = new Date(issuedAt).getTime();
   return t >= start.getTime() && t <= end.getTime();
 }
+
+/** Whether `issuedAt` is strictly before the business calendar day of `dayRef`. */
+export function isIssuedBeforeBusinessDay(issuedAt, dayRef = new Date()) {
+  if (!issuedAt) return false;
+  const { start } = startEndOfBusinessDay(dayRef);
+  return new Date(issuedAt).getTime() < start.getTime();
+}

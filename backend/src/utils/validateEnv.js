@@ -1,3 +1,8 @@
+import {
+  isCollectionRequireTransactions,
+  isCollectionTransactionsEnabled
+} from './collectionTransactionConfig.js';
+
 const WEAK_SECRETS = new Set([
   'dev-access-secret',
   'dev-refresh-secret',
@@ -18,5 +23,11 @@ export function validateProductionEnv() {
     if (WEAK_SECRETS.has(value) || value.length < 32) {
       throw new Error(`${key} must be a random string of at least 32 characters`);
     }
+  }
+
+  if (isCollectionRequireTransactions() && !isCollectionTransactionsEnabled()) {
+    throw new Error(
+      'COLLECTION_REQUIRE_TRANSACTIONS=true requires COLLECTION_USE_TRANSACTIONS=true (fail-closed financial mutations)'
+    );
   }
 }

@@ -49,7 +49,13 @@ docker-compose -f docker-compose.prod.yml exec api npm run seed
    CLIENT_ORIGIN=https://your-domain.com
    ACCESS_TOKEN_SECRET=your-strong-random-secret-here-min-32-chars
    REFRESH_TOKEN_SECRET=your-strong-random-refresh-secret-here-min-32-chars
+
+   # Financial integrity (Atlas replica set required — see backend/docs/receipt-identity-index-production-procedure.md)
+   COLLECTION_USE_TRANSACTIONS=true
+   COLLECTION_REQUIRE_TRANSACTIONS=true
    ```
+
+   `COLLECTION_REQUIRE_TRANSACTIONS=true` without `COLLECTION_USE_TRANSACTIONS=true` prevents server startup in production.
 
 3. **Generate secure secrets**:
    ```bash
