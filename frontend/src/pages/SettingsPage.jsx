@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../hooks/useAuth.jsx';
+import { EMPTY_USER_FORM, MIN_PASSWORD_LENGTH, getApiErrorMessage, submitCreateUser } from '../utils/createUser.js';
 
 export default function SettingsPage() {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
-  const [form, setForm] = useState({ username: '', email: '', password: '', role: 'sub_admin' });
+  const [form, setForm] = useState({ ...EMPTY_USER_FORM });
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createSuccess, setCreateSuccess] = useState('');
+  const [usersError, setUsersError] = useState('');
+  const createInFlight = useRef(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
@@ -13,7 +19,15 @@ export default function SettingsPage() {
   const [finalizingDrafts, setFinalizingDrafts] = useState(false);
   const [finalizeMessage, setFinalizeMessage] = useState('');
 
-  const load = () => api.get('/users').then((res) => setUsers(res.data));
+  // Rejects on failure so callers can decide how to report it.
+  const fetchUsers = () =>
+    api.get('/users').then((res) => {
+      setUsers(res.data);
+      setUsersError('');
+    });
+
+  const load = () =>
+    fetchUsers().catch((err) => setUsersError(getApiErrorMessage(err, 'Failed to load users')));
 
   useEffect(() => {
     if (user?.role === 'admin') {
@@ -23,14 +37,33 @@ export default function SettingsPage() {
 
   const submit = async (e) => {
     e.preventDefault();
-    await api.post('/users', form);
-    setForm({ username: '', email: '', password: '', role: 'sub_admin' });
-    load();
+    setCreateError('');
+    setCreateSuccess('');
+
+    const result = await submitCreateUser({
+      form,
+      post: (url, body) => api.post(url, body),
+      refresh: fetchUsers,
+      guard: createInFlight,
+      onBusyChange: setCreatingUser
+    });
+
+    if (result.status === 'success') {
+      setForm({ ...EMPTY_USER_FORM });
+      setCreateSuccess(result.message);
+      if (!result.listRefreshed) setUsersError('User created, but the list could not be refreshed. Reload the page.');
+    } else if (result.status === 'invalid' || result.status === 'error') {
+      setCreateError(result.message);
+    }
   };
 
   const remove = async (id) => {
-    await api.delete(`/users/${id}`);
-    load();
+    try {
+      await api.delete(`/users/${id}`);
+      await load();
+    } catch (err) {
+      setUsersError(getApiErrorMessage(err, 'Failed to delete user'));
+    }
   };
 
   const handleFinalizeDrafts = async () => {
@@ -192,6 +225,36 @@ export default function SettingsPage() {
         <>
           <div className="card">
             <h3>Create User</h3>
+            {createError && (
+              <div
+                role="alert"
+                style={{
+                  padding: '0.75rem',
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  borderRadius: '8px',
+                  marginBottom: '1rem',
+                  color: '#fca5a5'
+                }}
+              >
+                {createError}
+              </div>
+            )}
+            {createSuccess && (
+              <div
+                role="status"
+                style={{
+                  padding: '0.75rem',
+                  background: 'rgba(34, 197, 94, 0.15)',
+                  border: '1px solid rgba(34, 197, 94, 0.3)',
+                  borderRadius: '8px',
+                  marginBottom: '1rem',
+                  color: '#86efac'
+                }}
+              >
+                {createSuccess}
+              </div>
+            )}
             <form className="grid" style={{ gap: '0.5rem' }} onSubmit={submit}>
               <div>
                 <label>Username *</label>
@@ -199,7 +262,10 @@ export default function SettingsPage() {
                   value={form.username}
                   onChange={(e) => setForm({ ...form, username: e.target.value })}
                   required
+                  minLength={3}
+                  maxLength={50}
                   placeholder="Enter username"
+                  disabled={creatingUser}
                 />
               </div>
               <div>
@@ -209,6 +275,7 @@ export default function SettingsPage() {
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="email@example.com"
+                  disabled={creatingUser}
                 />
               </div>
               <div>
@@ -218,20 +285,35 @@ export default function SettingsPage() {
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   required
+                  minLength={MIN_PASSWORD_LENGTH}
+                  placeholder={`Min ${MIN_PASSWORD_LENGTH} characters`}
+                  autoComplete="new-password"
+                  disabled={creatingUser}
                 />
               </div>
               <div>
                 <label>Role</label>
-                <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                <select
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  disabled={creatingUser}
+                >
                   <option value="admin">Admin</option>
                   <option value="sub_admin">Sub Admin</option>
                 </select>
               </div>
-              <button className="btn">Create</button>
+              <button className="btn" type="submit" disabled={creatingUser}>
+                {creatingUser ? 'Creating...' : 'Create'}
+              </button>
             </form>
           </div>
           <div className="card">
             <h3>Users</h3>
+            {usersError && (
+              <div role="alert" style={{ color: '#fca5a5', marginBottom: '0.75rem', fontSize: '0.9rem' }}>
+                {usersError}
+              </div>
+            )}
             <table className="table">
               <thead>
                 <tr>
