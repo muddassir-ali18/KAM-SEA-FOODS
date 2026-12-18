@@ -1,0 +1,428 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Management — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Sidebar (Shared Shell) -->
+    <aside id="erp-sidebar" class="hidden lg:flex flex-col w-[264px] shrink-0 bg-primary text-on-primary border-r border-navy-900 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-inverse-primary/15">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-DEFAULT bg-secondary flex items-center justify-center text-on-secondary shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p class="font-headline text-title-md text-on-primary leading-tight">KAM SEA FOODS</p>
+            <p class="font-label text-label-md text-inverse-primary">Wholesale &amp; Retail ERP</p>
+          </div>
+        </a>
+        <button type="button" onclick="toggleSidebar()" aria-label="Collapse sidebar" class="p-1.5 rounded hover:bg-primary-container text-inverse-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="Main Navigation" class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Overview</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">dashboard</span><span class="sidebar-label font-body text-body-md">Dashboard</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Management</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../staff-management/StaffManagement.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-medium"><span class="material-symbols-outlined text-[19px]">manage_accounts</span><span class="sidebar-label font-body text-body-md">Staff Management</span></a></li>
+            <li><a href="../settings/Settings.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">settings</span><span class="sidebar-label font-body text-body-md">Business Settings</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-inverse-primary/15">
+        <a href="../login/Login.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">logout</span><span class="sidebar-label font-body text-body-md">Sign Out</span></a>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm">
+          <span class="font-body text-body-sm text-on-surface-variant">Management</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant">chevron_right</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Staff Management</span>
+        </nav>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">Super Admin • RBAC</span>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary">RBAC &amp; Staff Permissions</h1>
+            <p class="font-body text-body-md text-on-surface-variant">Role-based access control for Super Admin, Admin, Accountant, and Sales across KAM SEA FOODS ERP.</p>
+          </div>
+          <button type="button" onclick="toggleCreateUser()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-secondary text-on-secondary hover:bg-primary transition-colors shadow-sm font-label text-label-lg shrink-0">
+            <span class="material-symbols-outlined text-[18px]">person_add</span>
+            <span>Create Staff User</span>
+          </button>
+        </div>
+
+        <!-- 4 Role Scope Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-md shrink-0">Super Admin</span>
+                <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">admin_panel_settings</span>
+              </div>
+              <p class="font-headline text-title-md text-primary mt-2">Role-Based Governance</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">Defines roles, RBAC permission matrix, staff assignments, and full audit &amp; financial reports.</p>
+            </div>
+            <p class="font-label text-label-md text-secondary pt-2 border-t border-outline-variant/50">Reports: All + RBAC Audit</p>
+          </article>
+
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">Admin</span>
+                <span class="material-symbols-outlined text-[20px] text-secondary" aria-hidden="true">verified_user</span>
+              </div>
+              <p class="font-headline text-title-md text-primary mt-2">All Details &amp; Full CRUD</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">Create, Read, Update, and Delete across Sales, Purchases, Inventory, Finance, and P&amp;L.</p>
+            </div>
+            <p class="font-label text-label-md text-secondary pt-2 border-t border-outline-variant/50">Reports: Full Business &amp; P&amp;L</p>
+          </article>
+
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label text-label-md shrink-0">Accountant</span>
+                <span class="material-symbols-outlined text-[20px] text-tertiary" aria-hidden="true">account_balance</span>
+              </div>
+              <p class="font-headline text-title-md text-primary mt-2">Accounts &amp; Ledger (No P&amp;L)</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">Full access to ledgers, receivables, payables, collections, and expenses. Profit &amp; Loss restricted.</p>
+            </div>
+            <p class="font-label text-label-md text-warning pt-2 border-t border-outline-variant/50">Reports: Ledgers &amp; Tax (No P&amp;L)</p>
+          </article>
+
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Sales</span>
+                <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">point_of_sale</span>
+              </div>
+              <p class="font-headline text-title-md text-primary mt-2">POS &amp; Counter Billing</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">Dedicated Point of Sale terminal, customer billing, quick receipts, and shift collections.</p>
+            </div>
+            <p class="font-label text-label-md text-secondary pt-2 border-t border-outline-variant/50">Reports: POS &amp; Daily Sales</p>
+          </article>
+        </section>
+
+        <!-- Create Staff User Form -->
+        <section id="create-user-card" hidden class="bg-surface-container-lowest border border-secondary/40 rounded-md p-gutter-lg shadow-sm">
+          <h2 class="font-headline text-title-lg text-primary mb-gutter-md">Create New Staff Account</h2>
+          <form onsubmit="saveUser(event)" class="grid grid-cols-1 md:grid-cols-4 gap-gutter-md items-end">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Full Name *</span>
+              <input id="usr-name" type="text" required placeholder="e.g. Karthik R" class="rounded border border-outline-variant px-3 py-2 text-body-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Email / Login ID *</span>
+              <input type="email" required placeholder="karthik@kamseafoods.in" class="rounded border border-outline-variant px-3 py-2 text-body-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Assigned Role *</span>
+              <select class="rounded border border-outline-variant px-3 py-2 text-body-md">
+                <option value="sales">Sales (POS &amp; Sales Reports)</option>
+                <option value="accountant">Accountant (Accounts &amp; Ledger, No P&amp;L)</option>
+                <option value="admin">Admin (All Details &amp; Full CRUD)</option>
+                <option value="super_admin">Super Admin (Role-Based Governance)</option>
+              </select>
+            </label>
+            <div class="flex gap-2">
+              <button type="button" onclick="toggleCreateUser()" class="px-3 py-2 rounded border border-outline-variant font-label text-label-lg">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-lg">Save User</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- RBAC Permission Matrix -->
+        <section class="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div class="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="font-headline text-title-lg text-primary">Role-Based Access Control (RBAC) Matrix</h2>
+              <p class="font-body text-body-sm text-on-surface-variant">Module and report permissions enforced per role across KAM SEA FOODS ERP.</p>
+            </div>
+            <a href="../reports/Reports.html" class="px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low font-label text-label-md text-primary shrink-0">Preview Role Reports</a>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-variant border-b border-outline-variant">
+                <tr>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Module / Capability</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Super Admin</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Admin</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Accountant</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Sales</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant/60">
+                <tr>
+                  <td class="px-gutter-md py-3 font-body text-body-md font-medium text-on-surface">RBAC &amp; Role Policies</td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full Control</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-surface-variant text-on-surface-variant font-label text-label-md shrink-0">View Staff</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-md shrink-0">No Access</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-md shrink-0">No Access</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3 font-body text-body-md font-medium text-on-surface">All Business CRUD (Inventory, Purchases, Invoices)</td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full CRUD</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full CRUD</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-surface-variant text-on-surface-variant font-label text-label-md shrink-0">Read Only</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-surface-variant text-on-surface-variant font-label text-label-md shrink-0">Stock View</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3 font-body text-body-md font-medium text-on-surface">Accounts, Ledgers, Receivables &amp; Payables</td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full Access</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full CRUD</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full Accounts</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-md shrink-0">No Access</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3 font-body text-body-md font-medium text-on-surface">Profit &amp; Loss (P&amp;L)</td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full Access</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full Access</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-md shrink-0">Restricted</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-md shrink-0">Restricted</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3 font-body text-body-md font-medium text-on-surface">POS (Point of Sale)</td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full Access</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Full Access</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-md shrink-0">No Access</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">Primary POS</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3 font-body text-body-md font-medium text-on-surface">Role-Scoped Reports</td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">All + Audit</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">All + P&amp;L</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">Ledger &amp; Tax</span></td>
+                  <td class="px-gutter-md py-3"><span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">POS &amp; Shift</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Staff Directory -->
+        <section class="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div class="px-gutter-lg py-gutter-md border-b border-outline-variant">
+            <h2 class="font-headline text-title-lg text-primary">Active Staff Accounts (4)</h2>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-variant border-b border-outline-variant">
+                <tr>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Name</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Login ID</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Role</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Workspace &amp; Report Scope</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Status</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant/60">
+                <tr>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-on-surface">MGM</td>
+                  <td class="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant">mgm@kamseafoods.in</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-md shrink-0">super_admin</span></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface">Role Governance, RBAC Matrix &amp; All Reports</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Active</span></td>
+                  <td class="px-gutter-md py-3.5 text-right"><button type="button" onclick="showToast(&#39;Primary Super Admin account&#39;)" class="px-2.5 py-1 rounded border border-outline-variant font-label text-label-md">Edit</button></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-on-surface">Arunachalam K</td>
+                  <td class="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant">admin@kamseafoods.in</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">admin</span></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface">All Details, Full CRUD &amp; P&amp;L Reports</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Active</span></td>
+                  <td class="px-gutter-md py-3.5 text-right"><button type="button" onclick="showToast(&#39;Editing Arunachalam K (admin)&#39;)" class="px-2.5 py-1 rounded border border-outline-variant font-label text-label-md">Edit</button></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-on-surface">Suresh Kumar</td>
+                  <td class="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant">accounts@kamseafoods.in</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label text-label-md shrink-0">accountant</span></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface">Accounts, Ledgers &amp; Tax Reports (No P&amp;L)</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Active</span></td>
+                  <td class="px-gutter-md py-3.5 text-right"><button type="button" onclick="showToast(&#39;Editing Suresh Kumar (accountant)&#39;)" class="px-2.5 py-1 rounded border border-outline-variant font-label text-label-md">Edit</button></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-on-surface">Ramesh Counter</td>
+                  <td class="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant">pos1@kamseafoods.in</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">sales</span></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface">POS Terminal &amp; Daily Sales Reports</td>
+                  <td class="px-gutter-md py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0">Active</span></td>
+                  <td class="px-gutter-md py-3.5 text-right"><button type="button" onclick="showToast(&#39;Editing Ramesh Counter (sales)&#39;)" class="px-2.5 py-1 rounded border border-outline-variant font-label text-label-md">Edit</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" hidden class="fixed bottom-5 right-5 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-md shadow-lg flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary">info</span>
+    <span id="toast-msg" class="font-body text-body-sm"></span>
+  </div>
+
+  <script>
+    function toggleSidebar() {
+      const aside = document.getElementById('erp-sidebar');
+      const collapsed = aside.classList.contains('w-[264px]');
+      aside.classList.toggle('w-[264px]', !collapsed);
+      aside.classList.toggle('w-[76px]', collapsed);
+      aside.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+    function toggleCreateUser() {
+      const c = document.getElementById('create-user-card');
+      c.hidden = !c.hidden;
+    }
+    function saveUser(e) {
+      e.preventDefault();
+      document.getElementById('create-user-card').hidden = true;
+      showToast('Created staff user ' + document.getElementById('usr-name').value);
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.hidden = false;
+      setTimeout(() => { t.hidden = true; }, 2800);
+    }
+  </script>
+
+
+</body></html>

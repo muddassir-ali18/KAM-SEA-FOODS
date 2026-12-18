@@ -1,0 +1,492 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Invoice — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Sidebar (Shared Shell) -->
+    <aside id="erp-sidebar" class="hidden lg:flex flex-col w-[264px] shrink-0 bg-primary text-on-primary border-r border-navy-900 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-inverse-primary/15">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-DEFAULT bg-secondary flex items-center justify-center text-on-secondary shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p data-design-text-token="title-md" class="font-headline text-title-md text-on-primary leading-tight">KAM SEA FOODS</p>
+            <p data-design-text-token="label-md" class="font-label text-label-md text-inverse-primary">Wholesale &amp; Retail ERP</p>
+          </div>
+        </a>
+        <button type="button" onclick="toggleSidebar()" aria-label="Collapse sidebar" class="p-1.5 rounded hover:bg-primary-container text-inverse-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="Main Navigation" class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Overview</p>
+          <ul class="flex flex-col gap-0.5">
+            <li>
+              <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">dashboard</span>
+                <span class="sidebar-label font-body text-body-md">Dashboard</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Sales</p>
+          <ul class="flex flex-col gap-0.5">
+            <li>
+              <a href="../invoice-list/InvoiceList.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-medium">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">receipt_long</span>
+                <span class="sidebar-label font-body text-body-md">Invoices</span>
+              </a>
+            </li>
+            <li>
+              <a href="#customers" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">groups</span>
+                <span class="sidebar-label font-body text-body-md">Customers</span>
+              </a>
+            </li>
+            <li>
+              <a href="#collections" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">payments</span>
+                <span class="sidebar-label font-body text-body-md">Collections</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Inventory</p>
+          <ul class="flex flex-col gap-0.5">
+            <li>
+              <a href="../seafood-inventory/SeafoodInventory.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">inventory_2</span>
+                <span class="sidebar-label font-body text-body-md">Stock Overview</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-inverse-primary/15">
+        <a href="../login/Login.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">logout</span>
+          <span class="sidebar-label font-body text-body-md">Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <a href="../invoice-list/InvoiceList.html" aria-label="Back to Invoices" class="p-1.5 rounded hover:bg-surface-container-low text-on-surface-variant hover:text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+          </a>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm">
+            <a href="../invoice-list/InvoiceList.html" class="font-body text-body-sm text-on-surface-variant hover:text-primary">Invoices</a>
+            <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Create Invoice</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md px-2.5 py-1 rounded bg-surface-container-low text-primary">Bill #94</span>
+          <div class="flex items-center gap-2 pl-2 border-l border-outline-variant">
+            <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md">M</div>
+            <div class="hidden sm:block leading-tight">
+              <p class="font-label text-label-md text-on-surface">MGM</p>
+              <p class="font-body text-body-sm text-on-surface-variant">Admin</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-[1440px] w-full mx-auto">
+        <form id="invoice-form" onsubmit="saveInvoice(event)" class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left Column (8 cols): Customer + Seafood Line Items -->
+          <div class="xl:col-span-8 flex flex-col gap-gutter-lg">
+
+            <!-- Bill Type & Customer Selection -->
+            <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-outline-variant/60 pb-gutter-md">
+                <div>
+                  <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-primary">New Seafood Invoice</h1>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Issued Date: 14/12/2026 (Asia/Kolkata)</p>
+                </div>
+
+                <!-- Credit vs Cash Sale Toggle -->
+                <div class="inline-flex p-1 rounded bg-surface-variant border border-outline-variant">
+                  <button type="button" id="mode-credit" onclick="setBillMode(&#39;credit&#39;)" class="px-3 py-1.5 rounded font-label text-label-md bg-secondary text-on-secondary transition-colors">Credit Invoice</button>
+                  <button type="button" id="mode-cash" onclick="setBillMode(&#39;cash&#39;)" class="px-3 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Cash Sale (Walk-in)</button>
+                </div>
+              </div>
+
+              <div id="cash-rule-banner" hidden class="rounded bg-secondary-container text-on-secondary-container p-3 flex items-start gap-2">
+                <span class="material-symbols-outlined text-[18px] mt-0.5" aria-hidden="true">info</span>
+                <p class="font-body text-body-sm">
+                  Cash invoices without a customer cannot have linked Collections. Full payment is recorded directly at checkout.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+                <label id="customer-select-wrap" class="md:col-span-2 flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Customer Account *</span>
+                  <select id="customer-select" onchange="updateCustomerBalance()" class="w-full rounded bg-surface-container-lowest border border-outline-variant px-3 py-2.5 text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20">
+                    <option value="4125" data-name="SENTHAMARAI">SENTHAMARAI (Prev Bal: ₹4,125.00)</option>
+                    <option value="5850" data-name="AGR/R">AGR/R (Prev Bal: ₹5,850.00)</option>
+                    <option value="10400" data-name="SIGAMANI">SIGAMANI (Prev Bal: ₹10,400.00)</option>
+                    <option value="16445" data-name="HARI">HARI (Prev Bal: ₹16,445.00)</option>
+                    <option value="2875" data-name="A MAMMU">A MAMMU (Prev Bal: ₹2,875.00)</option>
+                  </select>
+                </label>
+
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Invoice Date</span>
+                  <input type="text" value="14/12/2026" class="w-full rounded bg-surface-container-lowest border border-outline-variant px-3 py-2.5 text-body-md font-mono text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20">
+                </label>
+              </div>
+            </section>
+
+            <!-- Seafood Line Items -->
+            <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-primary">Seafood Line Items</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Select seafood product, batch, weight/quantity, and rate per unit</p>
+                </div>
+                <button type="button" onclick="addLineItem()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-secondary-container text-on-secondary-container hover:bg-secondary hover:text-on-secondary font-label text-label-md transition-colors">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span> Add Seafood Item
+                </button>
+              </div>
+
+              <div class="w-full overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-surface-variant border-b border-outline-variant">
+                    <tr>
+                      <th class="px-3 py-2.5 font-label text-label-md text-on-surface-variant uppercase">Seafood &amp; Batch</th>
+                      <th class="px-3 py-2.5 font-label text-label-md text-on-surface-variant uppercase w-28">Weight / Qty</th>
+                      <th class="px-3 py-2.5 font-label text-label-md text-on-surface-variant uppercase w-24">Unit</th>
+                      <th class="px-3 py-2.5 font-label text-label-md text-on-surface-variant uppercase w-32">Rate (₹)</th>
+                      <th class="px-3 py-2.5 font-label text-label-md text-on-surface-variant uppercase w-24">GST %</th>
+                      <th class="px-3 py-2.5 font-label text-label-md text-on-surface-variant uppercase text-right w-32">Line Total</th>
+                      <th class="px-2 py-2.5 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="line-items-body" class="divide-y divide-outline-variant/60">
+                    <tr class="line-row">
+                      <td class="px-3 py-3">
+                        <select class="w-full rounded border border-outline-variant bg-surface-container-lowest px-2.5 py-2 text-body-md text-on-surface">
+                          <option>KODUVA (Grade A) • LOT-14A</option>
+                          <option>PARAI MIX - SK/CEN • LOT-14B</option>
+                          <option>TIGER PRAWNS 16/20 • LOT-13C</option>
+                          <option>MUD CRAB (Live) • LOT-14D</option>
+                        </select>
+                      </td>
+                      <td class="px-3 py-3">
+                        <input type="number" step="0.05" value="9.75" oninput="recalcTotals()" class="item-qty w-full rounded border border-outline-variant bg-surface-container-lowest px-2.5 py-2 text-body-md font-mono tabular-nums text-on-surface">
+                      </td>
+                      <td class="px-3 py-3">
+                        <select class="w-full rounded border border-outline-variant bg-surface-container-lowest px-2 py-2 text-body-md text-on-surface">
+                          <option>kg</option>
+                          <option>g</option>
+                          <option>boxes</option>
+                          <option>pcs</option>
+                        </select>
+                      </td>
+                      <td class="px-3 py-3">
+                        <input type="number" step="0.50" value="550.00" oninput="recalcTotals()" class="item-rate w-full rounded border border-outline-variant bg-surface-container-lowest px-2.5 py-2 text-body-md font-mono tabular-nums text-on-surface">
+                      </td>
+                      <td class="px-3 py-3">
+                        <select onchange="recalcTotals()" class="item-gst w-full rounded border border-outline-variant bg-surface-container-lowest px-2 py-2 text-body-md text-on-surface">
+                          <option value="0">0%</option>
+                          <option value="5">5%</option>
+                        </select>
+                      </td>
+                      <td class="px-3 py-3 text-right font-body text-body-md font-semibold text-on-surface tabular-nums line-total">₹5,362.50</td>
+                      <td class="px-2 py-3 text-center">
+                        <button type="button" onclick="removeRow(this)" aria-label="Remove item" class="p-1 text-on-surface-variant hover:text-error">
+                          <span class="material-symbols-outlined text-[18px]">delete</span>
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right Column (4 cols): Financial Summary & Grand Total -->
+          <aside class="xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md sticky top-24">
+            <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-primary border-b border-outline-variant/60 pb-3">Invoice Summary</h2>
+
+            <div class="flex flex-col gap-2.5 text-body-md">
+              <div class="flex justify-between">
+                <span class="text-on-surface-variant">Items Subtotal</span>
+                <span id="sum-subtotal" class="font-medium tabular-nums">₹5,362.50</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-on-surface-variant">Bill Discount (₹)</span>
+                <input id="bill-discount" type="number" value="0" min="0" oninput="recalcTotals()" class="w-28 text-right rounded border border-outline-variant px-2 py-1 text-body-md font-mono tabular-nums">
+              </div>
+              <div class="flex justify-between">
+                <span class="text-on-surface-variant">GST Tax</span>
+                <span id="sum-gst" class="tabular-nums">₹0.00</span>
+              </div>
+              <div class="flex justify-between pt-2 border-t border-outline-variant/60 font-semibold">
+                <span class="text-on-surface">Current Bill Total</span>
+                <span id="sum-current" class="tabular-nums text-primary">₹5,362.50</span>
+              </div>
+              <div id="prev-balance-row" class="flex justify-between text-warning">
+                <span>Previous Balance</span>
+                <span id="sum-prev" class="font-medium tabular-nums">₹4,125.00</span>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-primary">Grand Total</span>
+              <span id="sum-grand" data-design-text-token="headline-md" class="font-headline text-headline-md text-primary tabular-nums">₹9,487.50</span>
+            </div>
+
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Payment Received Now (₹)</span>
+              <input id="paid-now" type="number" value="0" min="0" oninput="recalcTotals()" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-md font-mono tabular-nums">
+            </label>
+
+            <div class="flex justify-between text-body-md">
+              <span class="text-on-surface-variant">Closing Balance</span>
+              <span id="sum-closing" class="font-semibold text-warning tabular-nums">₹9,487.50</span>
+            </div>
+
+            <div class="flex flex-col gap-2 pt-2 border-t border-outline-variant/60">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked class="rounded-sm border-outline text-secondary focus:ring-secondary">
+                <span class="font-body text-body-sm text-on-surface">Send Invoice via WhatsApp</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" class="rounded-sm border-outline text-secondary focus:ring-secondary">
+                <span class="font-body text-body-sm text-on-surface">Send SMS Alert</span>
+              </label>
+            </div>
+
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-gutter-md py-3 rounded bg-secondary text-on-secondary hover:bg-primary transition-colors shadow-sm font-label text-label-lg cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+              <span>Save &amp; Issue Invoice</span>
+            </button>
+          </aside>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" hidden class="fixed bottom-5 right-5 z-50 bg-success text-on-success px-4 py-3 rounded-md shadow-lg flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+    <span id="toast-msg" class="font-body text-body-sm"></span>
+  </div>
+
+  <script>
+    let isCash = false;
+    function toggleSidebar() {
+      const aside = document.getElementById('erp-sidebar');
+      const labels = aside.querySelectorAll('.sidebar-label');
+      const collapsed = aside.classList.contains('w-[264px]');
+      aside.classList.toggle('w-[264px]', !collapsed);
+      aside.classList.toggle('w-[76px]', collapsed);
+      labels.forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+    function setBillMode(mode) {
+      isCash = (mode === 'cash');
+      document.getElementById('mode-credit').className = isCash
+        ? 'px-3 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors'
+        : 'px-3 py-1.5 rounded font-label text-label-md bg-secondary text-on-secondary transition-colors';
+      document.getElementById('mode-cash').className = isCash
+        ? 'px-3 py-1.5 rounded font-label text-label-md bg-secondary text-on-secondary transition-colors'
+        : 'px-3 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors';
+      document.getElementById('cash-rule-banner').hidden = !isCash;
+      document.getElementById('customer-select-wrap').hidden = isCash;
+      document.getElementById('prev-balance-row').hidden = isCash;
+      recalcTotals();
+    }
+    function formatINR(n) {
+      return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function updateCustomerBalance() { recalcTotals(); }
+    function recalcTotals() {
+      let subtotal = 0, gstTotal = 0;
+      document.querySelectorAll('.line-row').forEach(row => {
+        const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+        const rate = parseFloat(row.querySelector('.item-rate').value) || 0;
+        const gstPct = parseFloat(row.querySelector('.item-gst').value) || 0;
+        const base = qty * rate;
+        const gst = base * (gstPct / 100);
+        subtotal += base;
+        gstTotal += gst;
+        row.querySelector('.line-total').textContent = formatINR(base + gst);
+      });
+      const discount = parseFloat(document.getElementById('bill-discount').value) || 0;
+      const currentTotal = Math.max(0, subtotal - discount + gstTotal);
+      const prev = isCash ? 0 : (parseFloat(document.getElementById('customer-select').value) || 0);
+      const grand = currentTotal + prev;
+      const paid = parseFloat(document.getElementById('paid-now').value) || 0;
+      const closing = Math.max(0, grand - paid);
+
+      document.getElementById('sum-subtotal').textContent = formatINR(subtotal);
+      document.getElementById('sum-gst').textContent = formatINR(gstTotal);
+      document.getElementById('sum-current').textContent = formatINR(currentTotal);
+      document.getElementById('sum-prev').textContent = formatINR(prev);
+      document.getElementById('sum-grand').textContent = formatINR(grand);
+      document.getElementById('sum-closing').textContent = formatINR(closing);
+    }
+    function addLineItem() {
+      const tbody = document.getElementById('line-items-body');
+      const clone = tbody.querySelector('.line-row').cloneNode(true);
+      clone.querySelector('.item-qty').value = '5.00';
+      clone.querySelector('.item-rate').value = '220.00';
+      tbody.appendChild(clone);
+      recalcTotals();
+    }
+    function removeRow(btn) {
+      const rows = document.querySelectorAll('.line-row');
+      if (rows.length > 1) {
+        btn.closest('.line-row').remove();
+        recalcTotals();
+      }
+    }
+    function saveInvoice(e) {
+      e.preventDefault();
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = 'Invoice #94 saved & added to ledger.';
+      t.hidden = false;
+      setTimeout(() => { window.location.href = '../invoice-list/InvoiceList.html'; }, 1200);
+    }
+    recalcTotals();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,290 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Business Settings — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Sidebar (Shared Shell) -->
+    <aside id="erp-sidebar" class="hidden lg:flex flex-col w-[264px] shrink-0 bg-primary text-on-primary border-r border-navy-900 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-inverse-primary/15">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-DEFAULT bg-secondary flex items-center justify-center text-on-secondary shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p class="font-headline text-title-md text-on-primary leading-tight">KAM SEA FOODS</p>
+            <p class="font-label text-label-md text-inverse-primary">Wholesale &amp; Retail ERP</p>
+          </div>
+        </a>
+        <button type="button" onclick="toggleSidebar()" aria-label="Collapse sidebar" class="p-1.5 rounded hover:bg-primary-container text-inverse-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="Main Navigation" class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Overview</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">dashboard</span><span class="sidebar-label font-body text-body-md">Dashboard</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Management</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../staff-management/StaffManagement.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">manage_accounts</span><span class="sidebar-label font-body text-body-md">Staff Management</span></a></li>
+            <li><a href="../settings/Settings.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-medium"><span class="material-symbols-outlined text-[19px]">settings</span><span class="sidebar-label font-body text-body-md">Business Settings</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-inverse-primary/15">
+        <a href="../login/Login.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">logout</span><span class="sidebar-label font-body text-body-md">Sign Out</span></a>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm">
+          <span class="font-body text-body-sm text-on-surface-variant">Management</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant">chevron_right</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Business Settings</span>
+        </nav>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-5xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <div>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary">KAM SEA FOODS — Business Settings</h1>
+          <p class="font-body text-body-md text-on-surface-variant">Configure company profile, GST tax rates, invoice numbering, and payment modes.</p>
+        </div>
+
+        <!-- Settings Tabs -->
+        <div class="flex flex-wrap items-center gap-2 border-b border-outline-variant pb-2">
+          <button type="button" onclick="switchSetTab(&#39;profile&#39;, this)" class="set-tab px-3.5 py-1.5 rounded bg-secondary text-on-secondary font-label text-label-md">Business Profile</button>
+          <button type="button" onclick="switchSetTab(&#39;invoice&#39;, this)" class="set-tab px-3.5 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-md">Invoice &amp; Tax (GST)</button>
+          <button type="button" onclick="switchSetTab(&#39;payments&#39;, this)" class="set-tab px-3.5 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-md">Payments &amp; Branches</button>
+        </div>
+
+        <!-- Tab 1: Business Profile -->
+        <section id="set-profile" class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
+          <form onsubmit="saveSettings(event)" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Company Legal Name</span>
+              <input type="text" value="KAM SEA FOODS" class="rounded border border-outline-variant px-3 py-2 text-body-md font-semibold">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">GSTIN</span>
+              <input type="text" value="33AABCK4821M1Z5" class="rounded border border-outline-variant px-3 py-2 text-body-md font-mono">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Currency &amp; Number Format</span>
+              <input type="text" value="INR (₹) — Indian Lakhs/Crores" readonly class="rounded border border-outline-variant bg-surface-variant px-3 py-2 text-body-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Timezone</span>
+              <input type="text" value="Asia/Kolkata (IST)" readonly class="rounded border border-outline-variant bg-surface-variant px-3 py-2 text-body-md">
+            </label>
+            <label class="md:col-span-2 flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Registered Market Address</span>
+              <textarea rows="2" class="rounded border border-outline-variant px-3 py-2 text-body-md">No. 42, Kasimedu Fishing Harbour Road, Royapuram, Chennai, Tamil Nadu 600013</textarea>
+            </label>
+            <div class="md:col-span-2 flex justify-end pt-2">
+              <button type="submit" class="px-5 py-2.5 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-lg">Save Business Profile</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Tab 2: Invoice & GST -->
+        <section id="set-invoice" hidden class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
+          <form onsubmit="saveSettings(event)" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Next Sales Bill Number</span>
+              <input type="number" value="94" class="rounded border border-outline-variant px-3 py-2 text-body-md font-mono">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Fresh Seafood GST Rate</span>
+              <select class="rounded border border-outline-variant px-3 py-2 text-body-md">
+                <option>0% (Exempt Fresh Fish)</option>
+                <option>5% (Processed / Frozen)</option>
+              </select>
+            </label>
+            <div class="md:col-span-2 flex justify-end pt-2">
+              <button type="submit" class="px-5 py-2.5 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-lg">Save Tax &amp; Invoice Rules</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Tab 3: Payments & Branches -->
+        <section id="set-payments" hidden class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <div>
+            <h2 class="font-headline text-title-lg text-primary">Accepted Payment Modes</h2>
+            <p class="font-body text-body-sm text-on-surface-variant">Cash, UPI / GPay, NEFT/IMPS Bank Transfer, Cheque</p>
+          </div>
+          <div class="p-4 rounded bg-surface-container-low border border-outline-variant/60 flex items-center justify-between">
+            <div>
+              <p class="font-body text-body-md font-medium text-on-surface">Multi-Branch &amp; Cold Warehouse Settings</p>
+              <p class="font-body text-body-sm text-on-surface-variant">Kasimedu Main Hub, Cold Room A, Chiller 2</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-surface-variant text-on-surface-variant font-label text-label-md">Proposed</span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" hidden class="fixed bottom-5 right-5 z-50 bg-success text-on-success px-4 py-3 rounded-md shadow-lg flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px]">check_circle</span>
+    <span id="toast-msg" class="font-body text-body-sm"></span>
+  </div>
+
+  <script>
+    function toggleSidebar() {
+      const aside = document.getElementById('erp-sidebar');
+      const collapsed = aside.classList.contains('w-[264px]');
+      aside.classList.toggle('w-[264px]', !collapsed);
+      aside.classList.toggle('w-[76px]', collapsed);
+      aside.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+    function switchSetTab(name, btn) {
+      ['profile', 'invoice', 'payments'].forEach(t => {
+        document.getElementById('set-' + t).hidden = (t !== name);
+      });
+      document.querySelectorAll('.set-tab').forEach(b => {
+        b.classList.remove('bg-secondary', 'text-on-secondary');
+        b.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+      });
+      btn.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+      btn.classList.add('bg-secondary', 'text-on-secondary');
+    }
+    function saveSettings(e) {
+      e.preventDefault();
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = 'KAM SEA FOODS settings saved.';
+      t.hidden = false;
+      setTimeout(() => { t.hidden = true; }, 2500);
+    }
+  </script>
+
+
+</body></html>
