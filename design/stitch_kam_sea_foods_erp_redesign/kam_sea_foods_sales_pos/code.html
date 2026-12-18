@@ -1,0 +1,501 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales POS — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Sidebar (Shared Shell) -->
+    <aside id="erp-sidebar" class="hidden lg:flex flex-col w-[264px] shrink-0 bg-primary text-on-primary border-r border-navy-900 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-inverse-primary/15">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-DEFAULT bg-secondary flex items-center justify-center text-on-secondary shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p data-design-text-token="title-md" class="font-headline text-title-md text-on-primary leading-tight">KAM SEA FOODS</p>
+            <p data-design-text-token="label-md" class="font-label text-label-md text-inverse-primary">Wholesale &amp; Retail ERP</p>
+          </div>
+        </a>
+        <button type="button" onclick="toggleSidebar()" aria-label="Collapse sidebar" class="p-1.5 rounded hover:bg-primary-container text-inverse-primary shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="Main Navigation" class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Sales &amp; Counter</p>
+          <ul class="flex flex-col gap-0.5">
+            <li>
+              <a href="../pos/POS.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-medium">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">point_of_sale</span>
+                <span data-design-text-token="body-md" class="sidebar-label font-body text-body-md">POS Terminal</span>
+              </a>
+            </li>
+            <li>
+              <a href="../invoice-list/InvoiceList.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">receipt_long</span>
+                <span data-design-text-token="body-md" class="sidebar-label font-body text-body-md">Invoices</span>
+              </a>
+            </li>
+            <li>
+              <a href="../customer-list/CustomerList.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">groups</span>
+                <span data-design-text-token="body-md" class="sidebar-label font-body text-body-md">Customers</span>
+              </a>
+            </li>
+            <li>
+              <a href="../collections/Collections.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">payments</span>
+                <span data-design-text-token="body-md" class="sidebar-label font-body text-body-md">Collections</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Stock &amp; Reports</p>
+          <ul class="flex flex-col gap-0.5">
+            <li>
+              <a href="../seafood-inventory/SeafoodInventory.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">inventory_2</span>
+                <span data-design-text-token="body-md" class="sidebar-label font-body text-body-md">Stock Availability</span>
+              </a>
+            </li>
+            <li>
+              <a href="../reports/Reports.html?role=sales" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">summarize</span>
+                <span data-design-text-token="body-md" class="sidebar-label font-body text-body-md">Sales Reports</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-inverse-primary/15">
+        <a href="../login/Login.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">logout</span>
+          <span data-design-text-token="body-md" class="sidebar-label font-body text-body-md">Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm">
+          <span class="font-body text-body-sm text-on-surface-variant">Sales</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">POS Terminal</span>
+        </nav>
+
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">Role: Sales (POS)</span>
+          <a href="../reports/Reports.html?role=sales" class="px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-md shrink-0">Sales Reports</a>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-md">
+        <!-- Shift Strip -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Counter Shift Bills</p>
+            <p id="shift-bills" data-design-text-token="headline-md" class="font-headline text-headline-md text-primary tabular-nums mt-1">18</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Cash in Drawer</p>
+            <p id="shift-cash" data-design-text-token="headline-md" class="font-headline text-headline-md text-success tabular-nums mt-1">₹24,850.00</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">UPI &amp; Card Collected</p>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-secondary tabular-nums mt-1">₹31,420.00</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Credit Billed Today</p>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-warning tabular-nums mt-1">₹14,200.00</p>
+          </article>
+        </section>
+
+        <!-- POS Split Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left 7 cols: Seafood Product Catalog -->
+          <section class="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col gap-gutter-md">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="relative flex-1">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input id="pos-search" type="text" oninput="filterCatalog()" placeholder="Search fish, prawns, crab, or SKU..." class="w-full rounded bg-surface-container-lowest border border-outline-variant pl-10 pr-3 py-2 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant shrink-0">Counter #01 • Chennai Central</span>
+            </div>
+
+            <!-- Category Pills -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="setCategory(this, &#39;all&#39;)" class="cat-btn px-3 py-1.5 rounded-full font-label text-label-md bg-secondary text-on-secondary shrink-0">All Seafood</button>
+              <button type="button" onclick="setCategory(this, &#39;fish&#39;)" class="cat-btn px-3 py-1.5 rounded-full font-label text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant shrink-0">Fish</button>
+              <button type="button" onclick="setCategory(this, &#39;prawns&#39;)" class="cat-btn px-3 py-1.5 rounded-full font-label text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant shrink-0">Prawns</button>
+              <button type="button" onclick="setCategory(this, &#39;crab&#39;)" class="cat-btn px-3 py-1.5 rounded-full font-label text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant shrink-0">Crab</button>
+              <button type="button" onclick="setCategory(this, &#39;cephalopods&#39;)" class="cat-btn px-3 py-1.5 rounded-full font-label text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant shrink-0">Squid &amp; Lobster</button>
+            </div>
+
+            <!-- Product Grid -->
+            <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-gutter-md">
+              <!-- Populated by JS -->
+            </div>
+          </section>
+
+          <!-- Right 5 cols: Active Bill & Checkout -->
+          <section class="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between pb-3 border-b border-outline-variant">
+              <div>
+                <h1 data-design-text-token="title-lg" class="font-headline text-title-lg text-primary">Current Counter Bill</h1>
+                <p class="font-mono text-mono-md text-on-surface-variant">Bill #94 • 14 Dec 2026</p>
+              </div>
+              <button type="button" onclick="clearCart()" class="px-2.5 py-1 rounded border border-outline-variant font-label text-label-md text-on-surface-variant hover:text-error hover:border-error shrink-0">Clear Bill</button>
+            </div>
+
+            <!-- Customer Selector -->
+            <label class="flex flex-col gap-1">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Customer / Walk-in</span>
+              <select id="pos-customer" onchange="updateCustomerBalance()" class="rounded bg-surface-container-lowest border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+                <option value="walkin" data-bal="0">Walk-in Retail Customer (Cash/UPI)</option>
+                <option value="marina" data-bal="18450">Hotel Marina Bay • Prev Bal: ₹18,450.00</option>
+                <option value="seabreeze" data-bal="9200">Sea Breeze Kitchen • Prev Bal: ₹9,200.00</option>
+                <option value="annapoorna" data-bal="0">Annapoorna Catering • Prev Bal: ₹0.00</option>
+              </select>
+            </label>
+
+            <!-- Cart Items -->
+            <div id="cart-items" class="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Totals -->
+            <div class="bg-surface-container-low rounded-md p-gutter-md flex flex-col gap-2">
+              <div class="flex items-center justify-between text-body-sm">
+                <span class="text-on-surface-variant">Items Subtotal</span>
+                <span id="bill-subtotal" class="font-mono text-mono-md text-on-surface tabular-nums">₹0.00</span>
+              </div>
+              <div class="flex items-center justify-between text-body-sm">
+                <span class="text-on-surface-variant">Packaging / Ice Charge</span>
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">₹50.00</span>
+              </div>
+              <div class="flex items-center justify-between text-body-sm">
+                <span class="text-on-surface-variant">GST (0% Fresh Seafood)</span>
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">₹0.00</span>
+              </div>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between">
+                <span data-design-text-token="title-md" class="font-headline text-title-md text-primary">Grand Total</span>
+                <span id="bill-total" data-design-text-token="headline-md" class="font-headline text-headline-md text-primary tabular-nums">₹0.00</span>
+              </div>
+            </div>
+
+            <!-- Payment Mode -->
+            <div class="flex flex-col gap-2">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Payment Mode</span>
+              <div class="grid grid-cols-4 gap-2">
+                <button type="button" onclick="setPayMode(this, &#39;Cash&#39;)" class="pay-btn px-2 py-2 rounded border border-secondary bg-secondary-container text-on-secondary-container font-label text-label-md text-center">Cash</button>
+                <button type="button" onclick="setPayMode(this, &#39;UPI&#39;)" class="pay-btn px-2 py-2 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label text-label-md text-center">UPI</button>
+                <button type="button" onclick="setPayMode(this, &#39;Card&#39;)" class="pay-btn px-2 py-2 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label text-label-md text-center">Card</button>
+                <button type="button" onclick="setPayMode(this, &#39;Credit&#39;)" class="pay-btn px-2 py-2 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label text-label-md text-center">Credit</button>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button type="button" onclick="holdBill()" class="px-4 py-2.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low font-label text-label-lg text-on-surface">Hold Bill</button>
+              <button type="button" onclick="completeSale()" class="px-4 py-2.5 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-lg inline-flex items-center justify-center gap-1.5 shadow-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">print</span>
+                <span>Complete &amp; Print</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" hidden class="fixed bottom-5 right-5 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-md shadow-lg flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary" aria-hidden="true">check_circle</span>
+    <span id="toast-msg" class="font-body text-body-sm"></span>
+  </div>
+
+  <script>
+    const PRODUCTS = [
+      { id: 'VAN-01', name: 'Vanjaram (Seer Fish)', cat: 'fish', price: 980, stock: '42.5 kg', unit: 'kg' },
+      { id: 'TGR-02', name: 'Tiger Prawns (Large)', cat: 'prawns', price: 840, stock: '28.0 kg', unit: 'kg' },
+      { id: 'WHT-03', name: 'White Pomfret', cat: 'fish', price: 760, stock: '19.5 kg', unit: 'kg' },
+      { id: 'MUD-04', name: 'Live Mud Crab', cat: 'crab', price: 1150, stock: '14.0 kg', unit: 'kg' },
+      { id: 'SQD-05', name: 'Cleaned Squid Rings', cat: 'cephalopods', price: 490, stock: '35.0 kg', unit: 'kg' },
+      { id: 'RED-06', name: 'Red Snapper', cat: 'fish', price: 620, stock: '31.0 kg', unit: 'kg' },
+      { id: 'WHT-07', name: 'Vannamei Prawns', cat: 'prawns', price: 520, stock: '64.0 kg', unit: 'kg' },
+      { id: 'BLU-08', name: 'Blue Swimmer Crab', cat: 'crab', price: 640, stock: '22.0 kg', unit: 'kg' },
+      { id: 'LOB-09', name: 'Rock Lobster', cat: 'cephalopods', price: 1850, stock: '8.5 kg', unit: 'kg' }
+    ];
+
+    let activeCat = 'all';
+    let payMode = 'Cash';
+    let cart = [
+      { id: 'VAN-01', name: 'Vanjaram (Seer Fish)', price: 980, qty: 2.5 },
+      { id: 'TGR-02', name: 'Tiger Prawns (Large)', price: 840, qty: 1.5 }
+    ];
+
+    function formatINR(n) {
+      return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderCatalog() {
+      const q = document.getElementById('pos-search').value.trim().toLowerCase();
+      const grid = document.getElementById('catalog-grid');
+      const items = PRODUCTS.filter(p => (activeCat === 'all' || p.cat === activeCat) && (p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)));
+      grid.innerHTML = items.map(p => `
+        <article class="border border-outline-variant rounded-md p-3 bg-surface-container-lowest hover:border-secondary transition-colors flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-mono-md text-on-surface-variant">${p.id}</span>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">${p.stock}</span>
+            </div>
+            <h2 class="font-headline text-title-md text-primary mt-1">${p.name}</h2>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant/50">
+            <span class="font-mono text-mono-md text-on-surface font-semibold tabular-nums">${formatINR(p.price)}/${p.unit}</span>
+            <button type="button" onclick="addToCart('${p.id}')" class="px-2.5 py-1 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-md shrink-0">+ Add</button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items');
+      if (cart.length === 0) {
+        container.innerHTML = '<p class="text-body-sm text-on-surface-variant py-6 text-center">No items in current bill. Tap a seafood item to add.</p>';
+      } else {
+        container.innerHTML = cart.map((item, idx) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded border border-outline-variant bg-surface-container-lowest">
+            <div class="min-w-0 flex-1">
+              <p class="font-body text-body-md font-medium text-on-surface truncate">${item.name}</p>
+              <p class="font-mono text-mono-md text-on-surface-variant tabular-nums">${formatINR(item.price)} / kg</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="adjustQty(${idx}, -0.5)" class="w-7 h-7 rounded border border-outline-variant font-label text-label-md hover:bg-surface-container-low">-</button>
+              <span class="font-mono text-mono-md w-14 text-center tabular-nums">${item.qty.toFixed(2)} kg</span>
+              <button type="button" onclick="adjustQty(${idx}, 0.5)" class="w-7 h-7 rounded border border-outline-variant font-label text-label-md hover:bg-surface-container-low">+</button>
+              <button type="button" onclick="removeItem(${idx})" aria-label="Remove item" class="p-1 text-on-surface-variant hover:text-error">
+                <span class="material-symbols-outlined text-[18px]">delete</span>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+      const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const total = cart.length > 0 ? sub + 50 : 0;
+      document.getElementById('bill-subtotal').textContent = formatINR(sub);
+      document.getElementById('bill-total').textContent = formatINR(total);
+    }
+
+    function setCategory(btn, cat) {
+      activeCat = cat;
+      document.querySelectorAll('.cat-btn').forEach(b => {
+        b.classList.remove('bg-secondary', 'text-on-secondary');
+        b.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+      });
+      btn.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+      btn.classList.add('bg-secondary', 'text-on-secondary');
+      renderCatalog();
+    }
+
+    function filterCatalog() { renderCatalog(); }
+
+    function addToCart(id) {
+      const prod = PRODUCTS.find(p => p.id === id);
+      const existing = cart.find(c => c.id === id);
+      if (existing) existing.qty += 1;
+      else cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+      renderCart();
+    }
+
+    function adjustQty(idx, delta) {
+      cart[idx].qty = Math.max(0.5, cart[idx].qty + delta);
+      renderCart();
+    }
+
+    function removeItem(idx) {
+      cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+    }
+
+    function setPayMode(btn, mode) {
+      payMode = mode;
+      document.querySelectorAll('.pay-btn').forEach(b => {
+        b.classList.remove('border-secondary', 'bg-secondary-container', 'text-on-secondary-container');
+        b.classList.add('border-outline-variant', 'bg-surface-container-lowest', 'text-on-surface-variant');
+      });
+      btn.classList.remove('border-outline-variant', 'bg-surface-container-lowest', 'text-on-surface-variant');
+      btn.classList.add('border-secondary', 'bg-secondary-container', 'text-on-secondary-container');
+    }
+
+    function updateCustomerBalance() {
+      const sel = document.getElementById('pos-customer');
+      const opt = sel.options[sel.selectedIndex];
+      showToast('Selected: ' + opt.text.split('•')[0].trim());
+    }
+
+    function holdBill() {
+      showToast('Bill #94 placed on hold');
+    }
+
+    function completeSale() {
+      if (cart.length === 0) { showToast('Add at least one seafood item first'); return; }
+      const total = document.getElementById('bill-total').textContent;
+      showToast('Bill #94 completed via ' + payMode + ' (' + total + ') — Printing receipt');
+      cart = [];
+      renderCart();
+    }
+
+    function toggleSidebar() {
+      const aside = document.getElementById('erp-sidebar');
+      const collapsed = aside.classList.contains('w-[264px]');
+      aside.classList.toggle('w-[264px]', !collapsed);
+      aside.classList.toggle('w-[76px]', collapsed);
+      aside.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.hidden = false;
+      setTimeout(() => { t.hidden = true; }, 2800);
+    }
+
+    renderCatalog();
+    renderCart();
+  </script>
+
+
+</body></html>

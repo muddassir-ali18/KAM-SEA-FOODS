@@ -1,0 +1,372 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customers — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Sidebar (Shared Shell) -->
+    <aside id="erp-sidebar" class="hidden lg:flex flex-col w-[264px] shrink-0 bg-primary text-on-primary border-r border-navy-900 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-inverse-primary/15">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-DEFAULT bg-secondary flex items-center justify-center text-on-secondary shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p class="font-headline text-title-md text-on-primary leading-tight">KAM SEA FOODS</p>
+            <p class="font-label text-label-md text-inverse-primary">Wholesale &amp; Retail ERP</p>
+          </div>
+        </a>
+        <button type="button" onclick="toggleSidebar()" aria-label="Collapse sidebar" class="p-1.5 rounded hover:bg-primary-container text-inverse-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="Main Navigation" class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Overview</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">dashboard</span><span class="sidebar-label font-body text-body-md">Dashboard</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Sales</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../invoice-list/InvoiceList.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">receipt_long</span><span class="sidebar-label font-body text-body-md">Invoices</span></a></li>
+            <li><a href="../customer-list/CustomerList.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-medium"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">groups</span><span class="sidebar-label font-body text-body-md">Customers</span></a></li>
+            <li><a href="../collections/Collections.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">payments</span><span class="sidebar-label font-body text-body-md">Collections</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Inventory</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../seafood-inventory/SeafoodInventory.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">inventory_2</span><span class="sidebar-label font-body text-body-md">Stock Overview</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-inverse-primary/15">
+        <a href="../login/Login.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">logout</span><span class="sidebar-label font-body text-body-md">Sign Out</span></a>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm">
+          <span class="font-body text-body-sm text-on-surface-variant">Sales</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Customers</span>
+        </nav>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md">M</div>
+          <div class="hidden sm:block leading-tight">
+            <p class="font-label text-label-md text-on-surface">MGM</p>
+            <p class="font-body text-body-sm text-on-surface-variant">Admin</p>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Header & Toolbar -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary">Customers</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Manage customer information, opening balances, and canonical receivables.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="showToast(&#39;Import Excel template ready&#39;)" class="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-lg">Import</button>
+            <button type="button" onclick="showToast(&#39;Preparing Customer Ledger Print Preview&#39;)" class="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-lg">Print Preview</button>
+            <button type="button" onclick="showToast(&#39;Exported Customers_KAM_20261214.xlsx&#39;)" class="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-lg">Save as Excel</button>
+            <button type="button" onclick="toggleAddCustomer()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-secondary text-on-secondary hover:bg-primary transition-colors shadow-sm font-label text-label-lg">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+              <span>Add New Customer</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Summary KPIs -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm">
+            <p class="font-label text-label-md text-on-surface-variant uppercase">Total Customers</p>
+            <p class="font-headline text-headline-lg text-primary tabular-nums mt-1">203</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm">
+            <p class="font-label text-label-md text-on-surface-variant uppercase">Total Outstanding</p>
+            <p class="font-headline text-headline-lg text-warning tabular-nums mt-1">₹71,86,241.00</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm">
+            <p class="font-label text-label-md text-on-surface-variant uppercase">Total Received</p>
+            <p class="font-headline text-headline-lg text-success tabular-nums mt-1">₹2,97,370.00</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm">
+            <p class="font-label text-label-md text-on-surface-variant uppercase">Total Amount</p>
+            <p class="font-headline text-headline-lg text-on-surface tabular-nums mt-1">₹74,73,231.00</p>
+          </article>
+        </section>
+
+        <!-- Collapsible Add New Customer Form (Matches Existing Reference Fields) -->
+        <section id="add-customer-card" hidden class="bg-surface-container-lowest border border-secondary/40 rounded-md p-gutter-lg shadow-sm">
+          <div class="flex items-center justify-between mb-gutter-md">
+            <h2 class="font-headline text-title-lg text-primary">Add New Customer</h2>
+            <button type="button" onclick="toggleAddCustomer()" class="text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined">close</span></button>
+          </div>
+          <form onsubmit="saveCustomer(event)" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Name *</span>
+              <input id="cust-name" type="text" required placeholder="e.g. SENTHAMARAI" class="rounded border border-outline-variant px-3 py-2 text-body-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Previous Balance (opening balance)</span>
+              <input id="cust-prev" type="number" step="0.01" value="0.00" class="rounded border border-outline-variant px-3 py-2 text-body-md font-mono tabular-nums">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Phone</span>
+              <input type="tel" placeholder="+91 98400 00000" class="rounded border border-outline-variant px-3 py-2 text-body-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Email</span>
+              <input type="email" placeholder="customer@example.com" class="rounded border border-outline-variant px-3 py-2 text-body-md">
+            </label>
+            <label class="md:col-span-2 flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Billing Address</span>
+              <input type="text" placeholder="Market / Shop address" class="rounded border border-outline-variant px-3 py-2 text-body-md">
+            </label>
+            <div class="md:col-span-2 flex justify-end gap-2">
+              <button type="button" onclick="toggleAddCustomer()" class="px-4 py-2 rounded border border-outline-variant text-on-surface font-label text-label-lg">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-lg">Add Customer</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Search & Table -->
+        <section class="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div class="p-gutter-md border-b border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="font-headline text-title-lg text-primary">Customer Records (203)</h2>
+            <div class="relative w-full sm:w-80 flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none">search</span>
+              <input id="cust-search" type="search" oninput="filterCustomers()" placeholder="Search name, phone, or address..." class="w-full rounded bg-surface border border-outline-variant pl-10 pr-3 py-2 text-body-sm">
+            </div>
+          </div>
+
+          <div class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-variant border-b border-outline-variant">
+                <tr>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Name</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Phone</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Previous Balance</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Today&#39;s Purchase</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Grand Total</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Received Amount</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Outstanding</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="cust-tbody" class="divide-y divide-outline-variant/60">
+                <tr class="cust-row hover:bg-surface-container-low/50">
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-primary"><a href="../customer-profile/CustomerProfile.html" class="hover:underline">SENTHAMARAI</a></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">+91 98412 31044</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-warning text-right tabular-nums">₹0.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹0.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹4,125.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-success text-right tabular-nums">₹1,500.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-semibold text-warning text-right tabular-nums">₹2,625.00</td>
+                  <td class="px-gutter-md py-3.5 text-right"><a href="../customer-profile/CustomerProfile.html" class="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-label text-label-md hover:bg-secondary hover:text-on-secondary">Profile</a></td>
+                </tr>
+                <tr class="cust-row hover:bg-surface-container-low/50">
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-primary"><a href="../customer-profile/CustomerProfile.html" class="hover:underline">A MAMMU</a></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">-</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-warning text-right tabular-nums">₹2,875.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹0.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹7,875.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-success text-right tabular-nums">₹5,000.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-semibold text-warning text-right tabular-nums">₹2,875.00</td>
+                  <td class="px-gutter-md py-3.5 text-right"><a href="../customer-profile/CustomerProfile.html" class="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-label text-label-md hover:bg-secondary hover:text-on-secondary">Profile</a></td>
+                </tr>
+                <tr class="cust-row hover:bg-surface-container-low/50">
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-primary"><a href="../customer-profile/CustomerProfile.html" class="hover:underline">AGR/R</a></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">+91 94440 88219</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-warning text-right tabular-nums">₹12,400.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹0.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹18,250.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-success text-right tabular-nums">₹0.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-semibold text-warning text-right tabular-nums">₹18,250.00</td>
+                  <td class="px-gutter-md py-3.5 text-right"><a href="../customer-profile/CustomerProfile.html" class="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-label text-label-md hover:bg-secondary hover:text-on-secondary">Profile</a></td>
+                </tr>
+                <tr class="cust-row hover:bg-surface-container-low/50">
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-primary"><a href="../customer-profile/CustomerProfile.html" class="hover:underline">SAIT</a></td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">+91 98409 11204</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-warning text-right tabular-nums">₹8,400.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹0.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-right tabular-nums">₹8,400.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md text-success text-right tabular-nums">₹2,800.00</td>
+                  <td class="px-gutter-md py-3.5 font-body text-body-md font-semibold text-warning text-right tabular-nums">₹5,600.00</td>
+                  <td class="px-gutter-md py-3.5 text-right"><a href="../customer-profile/CustomerProfile.html" class="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-label text-label-md hover:bg-secondary hover:text-on-secondary">Profile</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" hidden class="fixed bottom-5 right-5 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-md shadow-lg flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary">info</span>
+    <span id="toast-msg" class="font-body text-body-sm"></span>
+  </div>
+
+  <script>
+    function toggleSidebar() {
+      const aside = document.getElementById('erp-sidebar');
+      const collapsed = aside.classList.contains('w-[264px]');
+      aside.classList.toggle('w-[264px]', !collapsed);
+      aside.classList.toggle('w-[76px]', collapsed);
+      aside.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+    function toggleAddCustomer() {
+      const card = document.getElementById('add-customer-card');
+      card.hidden = !card.hidden;
+    }
+    function filterCustomers() {
+      const q = document.getElementById('cust-search').value.toLowerCase();
+      document.querySelectorAll('.cust-row').forEach(r => { r.hidden = !r.textContent.toLowerCase().includes(q); });
+    }
+    function saveCustomer(e) {
+      e.preventDefault();
+      const name = document.getElementById('cust-name').value;
+      document.getElementById('add-customer-card').hidden = true;
+      showToast(`Customer "${name}" added to ledger`);
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.hidden = false;
+      setTimeout(() => { t.hidden = true; }, 2800);
+    }
+  </script>
+
+
+</body></html>

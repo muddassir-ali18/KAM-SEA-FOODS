@@ -1,0 +1,275 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Brand & Operations Panel -->
+    <section class="hidden lg:flex lg:col-span-5 bg-primary text-on-primary p-gutter-xl flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-md bg-secondary flex items-center justify-center text-on-secondary shadow-sm">
+            <span class="material-symbols-outlined text-[26px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div>
+            <p data-design-text-token="title-lg" class="font-headline text-title-lg text-on-primary tracking-tight">KAM SEA FOODS</p>
+            <p data-design-text-token="label-md" class="font-label text-label-md text-inverse-primary">Wholesale, Distribution &amp; Retail ERP</p>
+          </div>
+        </div>
+
+        <div class="mt-section max-w-md">
+          <h1 data-design-text-token="display-lg" class="font-headline text-display-lg text-on-primary text-balance">
+            Daily Seafood Trade &amp; Ledger Control
+          </h1>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-primary-container mt-gutter-md text-pretty">
+            Dedicated internal operations portal for KAM SEA FOODS billing, customer collections, supplier payables, and cold-storage batch stock.
+          </p>
+        </div>
+      </div>
+
+      <div class="pt-gutter-sm border-t border-inverse-primary/20 max-w-md">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-primary-container">KAM SEA FOODS • Chennai Central</span>
+      </div>
+    </section>
+
+    <!-- Right Sign-In Form -->
+    <main class="lg:col-span-7 flex items-center justify-center p-gutter-lg sm:p-gutter-xl">
+      <div class="w-full max-w-md">
+        <!-- Mobile Brand Header -->
+        <div class="flex lg:hidden items-center gap-3 mb-gutter-lg">
+          <div class="w-10 h-10 rounded-md bg-primary flex items-center justify-center text-on-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div>
+            <p data-design-text-token="title-lg" class="font-headline text-title-lg text-primary">KAM SEA FOODS</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Internal ERP Portal</p>
+          </div>
+        </div>
+
+        <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg sm:p-gutter-xl shadow-sm">
+          <header class="mb-gutter-lg">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary">Sign in to your account</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant mt-1">
+              Enter your KAM SEA FOODS staff credentials to continue.
+            </p>
+          </header>
+
+          <form id="login-form" class="flex flex-col gap-gutter-md" onsubmit="handleSignIn(event)">
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Role</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">badge</span>
+                <select id="login-role" required class="w-full rounded bg-surface-container-lowest border border-outline-variant pl-10 pr-8 py-2.5 text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none transition-colors duration-state-change">
+                  <option value="super_admin">Super Admin</option>
+                  <option value="admin">Admin</option>
+                  <option value="accountant">Accountant</option>
+                  <option value="sales">Sales (POS)</option>
+                  <option value="attendance">Attendance</option>
+                </select>
+              </div>
+            </label>
+
+            <!-- COMPONENT: input-field-icon -->
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Staff ID or Email</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">person</span>
+                <input id="login-username" type="text" required placeholder="Enter staff ID or email" class="w-full rounded bg-surface-container-lowest border border-outline-variant pl-10 pr-3 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none transition-colors duration-state-change">
+              </div>
+            </label>
+
+            <label class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Password</span>
+                <button type="button" onclick="toggleHint()" class="font-label text-label-md text-secondary hover:text-primary transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Forgot password?</span>
+                </button>
+              </div>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">lock</span>
+                <input id="login-password" type="password" required placeholder="Enter your password" class="w-full rounded bg-surface-container-lowest border border-outline-variant pl-10 pr-11 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none transition-colors duration-state-change">
+                <button type="button" onclick="togglePassword()" aria-label="Toggle password visibility" class="absolute right-2.5 p-1 text-on-surface-variant hover:text-on-surface rounded transition-colors duration-state-change">
+                  <span id="eye-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </label>
+
+            <div class="flex items-center justify-between pt-1">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked class="rounded-sm border-outline text-secondary focus:ring-secondary">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Keep me signed in on this terminal</span>
+              </label>
+            </div>
+
+            <div id="reset-notice" hidden class="rounded bg-secondary-container text-on-secondary-container p-3 flex items-start gap-2">
+              <span class="material-symbols-outlined text-[18px] mt-0.5" aria-hidden="true">info</span>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm">
+                Contact your KAM SEA FOODS administrator to reset your password.
+              </p>
+            </div>
+
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-3 mt-1 rounded bg-secondary text-on-secondary hover:bg-primary active:bg-navy-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary transition-colors duration-state-change shadow-sm cursor-pointer">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Sign In to ERP</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </button>
+          </form>
+        </div>
+
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant text-center mt-gutter-md">
+          KAM SEA FOODS • Private Internal System
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function togglePassword() {
+      const input = document.getElementById('login-password');
+      const icon = document.getElementById('eye-icon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+    function toggleHint() {
+      const notice = document.getElementById('reset-notice');
+      notice.hidden = !notice.hidden;
+    }
+    function handleSignIn(e) {
+      e.preventDefault();
+      const role = document.getElementById('login-role').value;
+      if (role === 'attendance') window.location.href = '../attendance-register/AttendanceRegister.html';
+      else if (role === 'sales') window.location.href = '../pos/POS.html';
+      else if (role === 'accountant') window.location.href = '../reports/Reports.html?role=accountant';
+      else window.location.href = '../dashboard/Dashboard.html';
+    }
+  </script>
+
+
+</body></html>

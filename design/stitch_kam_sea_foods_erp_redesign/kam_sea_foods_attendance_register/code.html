@@ -1,0 +1,424 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Attendance Register — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Sidebar (Shared Shell) -->
+    <aside id="erp-sidebar" class="hidden lg:flex flex-col w-[264px] shrink-0 bg-primary text-on-primary border-r border-navy-900 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-inverse-primary/15">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-DEFAULT bg-secondary flex items-center justify-center text-on-secondary shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p data-design-text-token="title-md" class="font-headline text-title-md text-on-primary leading-tight">KAM SEA FOODS</p>
+            <p data-design-text-token="label-md" class="font-label text-label-md text-inverse-primary">Wholesale &amp; Retail ERP</p>
+          </div>
+        </a>
+        <button type="button" onclick="toggleSidebar()" aria-label="Collapse sidebar" class="p-1.5 rounded hover:bg-primary-container text-inverse-primary shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="Main Navigation" class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Overview</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">dashboard</span><span class="sidebar-label font-body text-body-md">Dashboard</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Management</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../staff-management/StaffManagement.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">manage_accounts</span><span class="sidebar-label font-body text-body-md">Staff Management</span></a></li>
+            <li><a href="../attendance-register/AttendanceRegister.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-medium"><span class="material-symbols-outlined text-[19px]">fact_check</span><span class="sidebar-label font-body text-body-md">Attendance Register</span></a></li>
+            <li><a href="../settings/Settings.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">settings</span><span class="sidebar-label font-body text-body-md">Business Settings</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-inverse-primary/15">
+        <a href="../login/Login.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">logout</span><span class="sidebar-label font-body text-body-md">Sign Out</span></a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm">
+          <span class="font-body text-body-sm text-on-surface-variant">Management</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Attendance Register</span>
+        </nav>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="showToast(&#39;Exported Attendance_Dec2026_KAM.xlsx&#39;)" class="px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-md shrink-0">Save as Excel</button>
+          <button type="button" onclick="saveAttendance()" class="px-3 py-1.5 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-md shrink-0">Save Register</button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Page Title & View Toggle -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary">Staff Attendance Register</h1>
+            <p class="font-body text-body-md text-on-surface-variant">Track daily check-ins, harbour &amp; cold-storage shifts, leaves, and monthly payable days.</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-surface-container-lowest border border-outline-variant rounded-md p-1 shadow-sm shrink-0">
+            <button type="button" id="btn-daily" onclick="switchView(&#39;daily&#39;)" class="px-3.5 py-1.5 rounded font-label text-label-md bg-primary text-on-primary shrink-0">Daily Register</button>
+            <button type="button" id="btn-monthly" onclick="switchView(&#39;monthly&#39;)" class="px-3.5 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:bg-surface-container-low shrink-0">Monthly Summary</button>
+          </div>
+        </div>
+
+        <!-- Attendance KPI Cards -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Total Staff</p>
+            <p id="kpi-total" data-design-text-token="headline-md" class="font-headline text-headline-md text-primary tabular-nums mt-1">8</p>
+            <p class="font-body text-body-sm text-on-surface-variant mt-0.5">Chennai Central &amp; Harbour</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Present Today</p>
+            <p id="kpi-present" data-design-text-token="headline-md" class="font-headline text-headline-md text-success tabular-nums mt-1">6</p>
+            <p class="font-body text-body-sm text-success mt-0.5">On duty</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Half Day / Late</p>
+            <p id="kpi-half" data-design-text-token="headline-md" class="font-headline text-headline-md text-warning tabular-nums mt-1">1</p>
+            <p class="font-body text-body-sm text-on-surface-variant mt-0.5">Partial shift</p>
+          </article>
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm h-full">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Absent / Leave</p>
+            <p id="kpi-absent" data-design-text-token="headline-md" class="font-headline text-headline-md text-error tabular-nums mt-1">1</p>
+            <p class="font-body text-body-sm text-on-surface-variant mt-0.5">Approved or unexcused</p>
+          </article>
+        </section>
+
+        <!-- Filter & Action Toolbar -->
+        <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-2">
+              <span class="font-label text-label-md text-on-surface-variant shrink-0">Date:</span>
+              <input id="att-date" type="date" value="2026-12-14" class="rounded border border-outline-variant px-3 py-1.5 text-body-md text-on-surface">
+            </label>
+            <select id="branch-filter" onchange="renderTables()" class="rounded border border-outline-variant px-3 py-1.5 text-body-md text-on-surface">
+              <option value="all">All Branches</option>
+              <option value="Chennai Central">Chennai Central</option>
+              <option value="Kasimedu Harbour">Kasimedu Harbour</option>
+              <option value="Cold Storage Unit 2">Cold Storage Unit 2</option>
+            </select>
+            <div class="relative">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+              <input id="staff-search" type="text" oninput="renderTables()" placeholder="Search staff name..." class="rounded border border-outline-variant pl-9 pr-3 py-1.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60">
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="markAllPresent()" class="px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low font-label text-label-md text-primary shrink-0">Mark All Present</button>
+          </div>
+        </section>
+
+        <!-- Daily Register Table -->
+        <section id="view-daily" class="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div class="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-2">
+            <h2 class="font-headline text-title-lg text-primary">Daily Attendance — 14 Dec 2026</h2>
+            <span class="font-mono text-mono-md text-on-surface-variant">IST (Asia/Kolkata)</span>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-variant border-b border-outline-variant">
+                <tr>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Staff Member</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Role</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Branch &amp; Shift</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Check-In</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Check-Out</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Attendance Status</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Hours</th>
+                </tr>
+              </thead>
+              <tbody id="daily-tbody" class="divide-y divide-outline-variant/60"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Monthly Summary Table -->
+        <section id="view-monthly" hidden class="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div class="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-2">
+            <h2 class="font-headline text-title-lg text-primary">Monthly Summary — December 2026 (14 Working Days Elapsed)</h2>
+            <span class="font-mono text-mono-md text-on-surface-variant">Payroll Ready</span>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-variant border-b border-outline-variant">
+                <tr>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Staff Member</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase">Role</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Present</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Half Day</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Leave / Absent</th>
+                  <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase text-right">Payable Days</th>
+                </tr>
+              </thead>
+              <tbody id="monthly-tbody" class="divide-y divide-outline-variant/60"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" hidden class="fixed bottom-5 right-5 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-md shadow-lg flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary" aria-hidden="true">check_circle</span>
+    <span id="toast-msg" class="font-body text-body-sm"></span>
+  </div>
+
+  <script>
+    const STAFF = [
+      { id: 1, name: 'MGM', role: 'Super Admin', branch: 'Chennai Central', shift: '06:00 – 15:00', checkIn: '05:55 AM', checkOut: '03:10 PM', status: 'Present', hours: '9h 15m', mPresent: 14, mHalf: 0, mLeave: 0 },
+      { id: 2, name: 'Arunachalam K', role: 'Admin', branch: 'Chennai Central', shift: '07:00 – 16:00', checkIn: '06:58 AM', checkOut: '04:05 PM', status: 'Present', hours: '9h 07m', mPresent: 13, mHalf: 1, mLeave: 0 },
+      { id: 3, name: 'Suresh Kumar', role: 'Accountant', branch: 'Chennai Central', shift: '09:00 – 18:00', checkIn: '08:54 AM', checkOut: '06:02 PM', status: 'Present', hours: '9h 08m', mPresent: 14, mHalf: 0, mLeave: 0 },
+      { id: 4, name: 'Ramesh Counter', role: 'Sales (POS)', branch: 'Chennai Central', shift: '06:30 – 15:30', checkIn: '06:25 AM', checkOut: '03:35 PM', status: 'Present', hours: '9h 10m', mPresent: 13, mHalf: 0, mLeave: 1 },
+      { id: 5, name: 'Karthik R', role: 'Sales (POS)', branch: 'Kasimedu Harbour', shift: '05:30 – 14:30', checkIn: '05:28 AM', checkOut: '02:30 PM', status: 'Present', hours: '9h 02m', mPresent: 12, mHalf: 1, mLeave: 1 },
+      { id: 6, name: 'Murugan V', role: 'Cold Storage', branch: 'Cold Storage Unit 2', shift: '06:00 – 15:00', checkIn: '10:15 AM', checkOut: '03:00 PM', status: 'Half Day', hours: '4h 45m', mPresent: 11, mHalf: 2, mLeave: 1 },
+      { id: 7, name: 'Selvam P', role: 'Delivery Driver', branch: 'Kasimedu Harbour', shift: '05:30 – 14:30', checkIn: '05:32 AM', checkOut: '02:45 PM', status: 'Present', hours: '9h 13m', mPresent: 14, mHalf: 0, mLeave: 0 },
+      { id: 8, name: 'Prakash D', role: 'Packing & Ice', branch: 'Cold Storage Unit 2', shift: '06:00 – 15:00', checkIn: '--', checkOut: '--', status: 'Leave', hours: '0h 00m', mPresent: 11, mHalf: 0, mLeave: 3 }
+    ];
+
+    function statusClass(s) {
+      if (s === 'Present') return 'bg-success-container text-on-success-container';
+      if (s === 'Half Day') return 'bg-warning-container text-on-warning-container';
+      return 'bg-error-container text-on-error-container';
+    }
+
+    function updateKPIs(list) {
+      document.getElementById('kpi-total').textContent = list.length;
+      document.getElementById('kpi-present').textContent = list.filter(x => x.status === 'Present').length;
+      document.getElementById('kpi-half').textContent = list.filter(x => x.status === 'Half Day').length;
+      document.getElementById('kpi-absent').textContent = list.filter(x => x.status === 'Leave' || x.status === 'Absent').length;
+    }
+
+    function renderTables() {
+      const branch = document.getElementById('branch-filter').value;
+      const q = document.getElementById('staff-search').value.trim().toLowerCase();
+      const filtered = STAFF.filter(s => (branch === 'all' || s.branch === branch) && s.name.toLowerCase().includes(q));
+
+      updateKPIs(filtered);
+
+      document.getElementById('daily-tbody').innerHTML = filtered.map(s => `
+        <tr>
+          <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-on-surface">${s.name}</td>
+          <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">${s.role}</td>
+          <td class="px-gutter-md py-3.5">
+            <p class="font-body text-body-sm text-on-surface">${s.branch}</p>
+            <p class="font-mono text-mono-md text-on-surface-variant">${s.shift}</p>
+          </td>
+          <td class="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface tabular-nums">${s.checkIn}</td>
+          <td class="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface tabular-nums">${s.checkOut}</td>
+          <td class="px-gutter-md py-3.5">
+            <select onchange="changeStatus(${s.id}, this.value)" class="rounded-full border-0 px-3 py-1 font-label text-label-md ${statusClass(s.status)}">
+              <option value="Present" ${s.status === 'Present' ? 'selected' : ''}>Present</option>
+              <option value="Half Day" ${s.status === 'Half Day' ? 'selected' : ''}>Half Day</option>
+              <option value="Leave" ${s.status === 'Leave' ? 'selected' : ''}>Leave</option>
+              <option value="Absent" ${s.status === 'Absent' ? 'selected' : ''}>Absent</option>
+            </select>
+          </td>
+          <td class="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface tabular-nums">${s.hours}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('monthly-tbody').innerHTML = filtered.map(s => {
+        const payable = (s.mPresent + s.mHalf * 0.5).toFixed(1);
+        return `
+          <tr>
+            <td class="px-gutter-md py-3.5 font-body text-body-md font-medium text-on-surface">${s.name}</td>
+            <td class="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">${s.role}</td>
+            <td class="px-gutter-md py-3.5 font-mono text-mono-md text-success text-right tabular-nums">${s.mPresent}</td>
+            <td class="px-gutter-md py-3.5 font-mono text-mono-md text-warning text-right tabular-nums">${s.mHalf}</td>
+            <td class="px-gutter-md py-3.5 font-mono text-mono-md text-error text-right tabular-nums">${s.mLeave}</td>
+            <td class="px-gutter-md py-3.5 font-mono text-mono-md font-semibold text-primary text-right tabular-nums">${payable} days</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function changeStatus(id, val) {
+      const staff = STAFF.find(s => s.id === id);
+      if (staff) {
+        staff.status = val;
+        if (val === 'Present' && staff.checkIn === '--') { staff.checkIn = '06:00 AM'; staff.checkOut = '03:00 PM'; staff.hours = '9h 00m'; }
+        if (val === 'Leave' || val === 'Absent') { staff.checkIn = '--'; staff.checkOut = '--'; staff.hours = '0h 00m'; }
+        renderTables();
+        showToast(staff.name + ' marked as ' + val);
+      }
+    }
+
+    function markAllPresent() {
+      STAFF.forEach(s => {
+        s.status = 'Present';
+        if (s.checkIn === '--') { s.checkIn = '06:00 AM'; s.checkOut = '03:00 PM'; s.hours = '9h 00m'; }
+      });
+      renderTables();
+      showToast('All staff marked Present for 14 Dec 2026');
+    }
+
+    function saveAttendance() {
+      showToast('Attendance register saved for 14 Dec 2026');
+    }
+
+    function switchView(view) {
+      const isDaily = view === 'daily';
+      document.getElementById('view-daily').hidden = !isDaily;
+      document.getElementById('view-monthly').hidden = isDaily;
+      document.getElementById('btn-daily').className = isDaily
+        ? 'px-3.5 py-1.5 rounded font-label text-label-md bg-primary text-on-primary shrink-0'
+        : 'px-3.5 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:bg-surface-container-low shrink-0';
+      document.getElementById('btn-monthly').className = !isDaily
+        ? 'px-3.5 py-1.5 rounded font-label text-label-md bg-primary text-on-primary shrink-0'
+        : 'px-3.5 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:bg-surface-container-low shrink-0';
+    }
+
+    function toggleSidebar() {
+      const aside = document.getElementById('erp-sidebar');
+      const collapsed = aside.classList.contains('w-[264px]');
+      aside.classList.toggle('w-[264px]', !collapsed);
+      aside.classList.toggle('w-[76px]', collapsed);
+      aside.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.hidden = false;
+      setTimeout(() => { t.hidden = true; }, 2800);
+    }
+
+    renderTables();
+  </script>
+
+
+</body></html>

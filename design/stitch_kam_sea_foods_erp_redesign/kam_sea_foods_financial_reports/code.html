@@ -1,0 +1,595 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Financial Reports — KAM SEA FOODS ERP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002547',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0B3B68',
+        'on-primary-container': '#EAF1FF',
+        'secondary': '#006399',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E7F2FF',
+        'on-secondary-container': '#003352',
+        'tertiary': '#002A26',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F5F2',
+        'on-tertiary-container': '#003732',
+        'error': '#BF0715',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'success': '#006C4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7EF',
+        'on-success-container': '#003825',
+        'warning': '#904D00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDE3',
+        'on-warning-container': '#4D2600',
+        'background': '#F5F7FA',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#E2E8F0',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#EDF1FB',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A3C9FE',
+        'ocean-500': '#147DBC',
+        'ocean-600': '#006399',
+        'navy-900': '#001C38',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Sidebar (Shared Shell) -->
+    <aside id="erp-sidebar" class="hidden lg:flex flex-col w-[264px] shrink-0 bg-primary text-on-primary border-r border-navy-900 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-inverse-primary/15">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-DEFAULT bg-secondary flex items-center justify-center text-on-secondary shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">set_meal</span>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p class="font-headline text-title-md text-on-primary leading-tight">KAM SEA FOODS</p>
+            <p class="font-label text-label-md text-inverse-primary">Wholesale &amp; Retail ERP</p>
+          </div>
+        </a>
+        <button type="button" onclick="toggleSidebar()" aria-label="Collapse sidebar" class="p-1.5 rounded hover:bg-primary-container text-inverse-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="Main Navigation" class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Overview</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">dashboard</span><span class="sidebar-label font-body text-body-md">Dashboard</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Sales &amp; Purchases</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../invoice-list/InvoiceList.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">receipt_long</span><span class="sidebar-label font-body text-body-md">Invoices</span></a></li>
+            <li><a href="../suppliers-purchases/SuppliersPurchases.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">local_shipping</span><span class="sidebar-label font-body text-body-md">Suppliers &amp; Purchases</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Finance</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../reports/Reports.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-medium"><span class="material-symbols-outlined text-[19px]">summarize</span><span class="sidebar-label font-body text-body-md">Financial Reports</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sidebar-label px-2.5 mb-1.5 font-label text-label-md text-inverse-primary/80 uppercase tracking-wider">Management</p>
+          <ul class="flex flex-col gap-0.5">
+            <li><a href="../staff-management/StaffManagement.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">manage_accounts</span><span class="sidebar-label font-body text-body-md">Staff Management</span></a></li>
+            <li><a href="../settings/Settings.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">settings</span><span class="sidebar-label font-body text-body-md">Business Settings</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-inverse-primary/15">
+        <a href="../login/Login.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-DEFAULT text-on-primary-container hover:bg-primary-container hover:text-on-primary"><span class="material-symbols-outlined text-[19px]">logout</span><span class="sidebar-label font-body text-body-md">Sign Out</span></a>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm">
+          <span class="font-body text-body-sm text-on-surface-variant">Finance</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant">chevron_right</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Financial Reports</span>
+        </nav>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="showToast(&#39;Exported Financial_Report_KAM_20261214.xlsx&#39;)" class="px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low font-label text-label-md">Save as Excel</button>
+          <button type="button" onclick="showToast(&#39;Preparing PDF Print Preview&#39;)" class="px-3 py-1.5 rounded bg-secondary text-on-secondary hover:bg-primary font-label text-label-md">Print PDF</button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary">Role-Scoped Reports</h1>
+            <p id="role-subtitle" class="font-body text-body-md text-on-surface-variant">Showing all financial, ledger, Profit &amp; Loss, and RBAC audit reports.</p>
+          </div>
+
+          <!-- Role Switcher -->
+          <div class="flex flex-wrap items-center gap-1.5 bg-surface-container-lowest border border-outline-variant rounded-md p-1.5 shadow-sm">
+            <span class="px-2 font-label text-label-md text-on-surface-variant shrink-0">Role View:</span>
+            <button type="button" data-role="super_admin" onclick="switchRole(&#39;super_admin&#39;)" class="role-tab px-3 py-1.5 rounded font-label text-label-md bg-primary text-on-primary shrink-0">Super Admin</button>
+            <button type="button" data-role="admin" onclick="switchRole(&#39;admin&#39;)" class="role-tab px-3 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:bg-surface-container-low shrink-0">Admin</button>
+            <button type="button" data-role="accountant" onclick="switchRole(&#39;accountant&#39;)" class="role-tab px-3 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:bg-surface-container-low shrink-0">Accountant</button>
+            <button type="button" data-role="sales" onclick="switchRole(&#39;sales&#39;)" class="role-tab px-3 py-1.5 rounded font-label text-label-md text-on-surface-variant hover:bg-surface-container-low shrink-0">Sales (POS)</button>
+          </div>
+        </div>
+
+        <!-- Role Restriction Notice (shown for Accountant & Sales) -->
+        <div id="role-notice" hidden class="rounded-md bg-secondary-container text-on-secondary-container px-gutter-md py-3 flex items-center gap-2.5 border border-secondary/20">
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">policy</span>
+          <p id="role-notice-text" class="font-body text-body-sm"></p>
+        </div>
+
+        <!-- Report Selector Pills (Dynamic per Role) -->
+        <div id="report-pills" class="flex flex-wrap items-center gap-1.5"></div>
+
+        <!-- Dynamic Report Content -->
+        <section id="report-content" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg">
+          <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm lg:col-span-2">
+            <div class="flex items-center justify-between gap-2 mb-gutter-md">
+              <h2 id="rep-title" class="font-headline text-title-lg text-primary">Profit &amp; Loss Summary (FY 2026-27)</h2>
+              <span id="rep-badge" class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md shrink-0">Super Admin</span>
+            </div>
+            <div class="w-full overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-variant border-b border-outline-variant">
+                  <tr id="rep-thead"></tr>
+                </thead>
+                <tbody id="rep-tbody" class="divide-y divide-outline-variant/60"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article id="rep-summary-card" class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-3">
+            <!-- Populated by JS -->
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" hidden class="fixed bottom-5 right-5 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-md shadow-lg flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary">info</span>
+    <span id="toast-msg" class="font-body text-body-sm"></span>
+  </div>
+
+  <script>
+    const ROLE_DATA = {
+      super_admin: {
+        label: 'Super Admin',
+        subtitle: 'Role-based governance: full access to RBAC audit logs, Profit & Loss, accounts ledgers, and POS reports.',
+        notice: '',
+        reports: [
+          {
+            id: 'pnl',
+            name: 'Profit & Loss',
+            title: 'Profit & Loss Summary (FY 2026-27)',
+            headers: ['Account Head', 'Amount (INR)'],
+            rows: [
+              ['Total Sales Revenue (93 Invoices)', '₹4,23,539.25'],
+              ['Total Seafood Purchases (16 Bills)', '- ₹1,12,950.80'],
+              ['Operating Expenses (60 Records)', '- ₹6,40,995.00'],
+              ['Collection Discounts Granted', '- ₹90.00'],
+              ['Net Operating Position', '-₹3,30,496.55']
+            ],
+            kpis: [
+              { label: 'Receivables to Collect', val: '₹31,65,715.00', cls: 'text-warning' },
+              { label: 'Supplier Payables Due', val: '₹61,94,540.80', cls: 'text-error' },
+              { label: 'Active RBAC Roles', val: '4 Roles Enforced', cls: 'text-primary' }
+            ]
+          },
+          {
+            id: 'rbac_audit',
+            name: 'RBAC Access Audit',
+            title: 'Role Permission & User Audit Report',
+            headers: ['Staff User', 'Assigned Role', 'Report Scope'],
+            rows: [
+              ['MGM (mgm@kamseafoods.in)', 'Super Admin', 'All Reports + RBAC Audit'],
+              ['Arunachalam K (admin@kamseafoods.in)', 'Admin', 'All Business Reports + P&L'],
+              ['Suresh Kumar (accounts@kamseafoods.in)', 'Accountant', 'Accounts & Ledgers (No P&L)'],
+              ['Ramesh Counter (pos1@kamseafoods.in)', 'Sales', 'POS & Daily Sales Reports']
+            ],
+            kpis: [
+              { label: 'Total Staff Accounts', val: '4 Active', cls: 'text-primary' },
+              { label: 'P&L Restricted Roles', val: 'Accountant, Sales', cls: 'text-warning' },
+              { label: 'Last Policy Review', val: '14 Dec 2026', cls: 'text-success' }
+            ]
+          },
+          {
+            id: 'ledger',
+            name: 'Accounts & Ledger',
+            title: 'General Ledger Summary',
+            headers: ['Ledger Account', 'Balance (INR)'],
+            rows: [
+              ['Sundry Debtors (Customer Receivables)', '₹31,65,715.00 Dr'],
+              ['Sundry Creditors (Supplier Payables)', '₹61,94,540.80 Cr'],
+              ['Cash in Hand (Chennai Central)', '₹1,48,250.00 Dr'],
+              ['HDFC Current A/c', '₹6,82,410.00 Dr']
+            ],
+            kpis: [
+              { label: 'Cash & Bank Total', val: '₹8,30,660.00', cls: 'text-success' },
+              { label: 'Net Working Receivables', val: '₹31,65,715.00', cls: 'text-warning' },
+              { label: 'Cold-Storage Stock Value', val: '₹8,42,600.00', cls: 'text-tertiary' }
+            ]
+          }
+        ]
+      },
+      admin: {
+        label: 'Admin',
+        subtitle: 'Full business details & CRUD access: Profit & Loss, Sales, Purchases, Customer/Supplier Outstanding, and Stock Valuation.',
+        notice: '',
+        reports: [
+          {
+            id: 'pnl',
+            name: 'Profit & Loss',
+            title: 'Profit & Loss Summary (FY 2026-27)',
+            headers: ['Account Head', 'Amount (INR)'],
+            rows: [
+              ['Total Sales Revenue (93 Invoices)', '₹4,23,539.25'],
+              ['Total Seafood Purchases (16 Bills)', '- ₹1,12,950.80'],
+              ['Operating Expenses (60 Records)', '- ₹6,40,995.00'],
+              ['Collection Discounts Granted', '- ₹90.00'],
+              ['Net Operating Position', '-₹3,30,496.55']
+            ],
+            kpis: [
+              { label: 'Receivables to Collect', val: '₹31,65,715.00', cls: 'text-warning' },
+              { label: 'Supplier Payables Due', val: '₹61,94,540.80', cls: 'text-error' },
+              { label: 'Cold-Storage Stock Value', val: '₹8,42,600.00', cls: 'text-tertiary' }
+            ]
+          },
+          {
+            id: 'cust',
+            name: 'Customer Outstanding',
+            title: 'Top Customer Receivables',
+            headers: ['Customer', 'Pending Balance'],
+            rows: [
+              ['Hotel Marina Bay', '₹4,85,200.00'],
+              ['Sea Breeze Kitchen', '₹3,12,450.00'],
+              ['Coastal Spice Exports', '₹2,64,800.00'],
+              ['Annapoorna Catering', '₹1,48,900.00']
+            ],
+            kpis: [
+              { label: 'Total Receivables', val: '₹31,65,715.00', cls: 'text-warning' },
+              { label: 'Overdue > 30 Days', val: '₹8,14,200.00', cls: 'text-error' },
+              { label: 'Collected This Week', val: '₹2,94,500.00', cls: 'text-success' }
+            ]
+          },
+          {
+            id: 'val',
+            name: 'Inventory Valuation',
+            title: 'Cold-Storage Stock Valuation',
+            headers: ['Seafood Category', 'Stock Value'],
+            rows: [
+              ['Seer Fish & Pomfret', '₹3,42,000.00'],
+              ['Tiger & Vannamei Prawns', '₹2,88,400.00'],
+              ['Mud & Blue Crab', '₹1,24,200.00'],
+              ['Squid, Cuttlefish & Lobster', '₹88,000.00']
+            ],
+            kpis: [
+              { label: 'Total Stock Value', val: '₹8,42,600.00', cls: 'text-tertiary' },
+              { label: 'Active Batches', val: '24 Batches', cls: 'text-primary' },
+              { label: 'Wastage This Month', val: '₹14,800.00', cls: 'text-error' }
+            ]
+          }
+        ]
+      },
+      accountant: {
+        label: 'Accountant',
+        subtitle: 'All accounts details, General Ledger, Customer/Supplier Ledgers, Daybook & GST reports (Profit & Loss excluded).',
+        notice: 'Profit & Loss is restricted for the Accountant role. Showing all Accounts, Ledgers, Daybook, and GST reports.',
+        reports: [
+          {
+            id: 'gen_ledger',
+            name: 'General Ledger',
+            title: 'Accounts & General Ledger Summary',
+            headers: ['Ledger Head', 'Closing Balance'],
+            rows: [
+              ['Sundry Debtors (Receivables)', '₹31,65,715.00 Dr'],
+              ['Sundry Creditors (Payables)', '₹61,94,540.80 Cr'],
+              ['Cash in Hand (Main Vault)', '₹1,48,250.00 Dr'],
+              ['HDFC Bank Current A/c', '₹6,82,410.00 Dr'],
+              ['Input / Output GST Net', '₹24,680.00 Cr']
+            ],
+            kpis: [
+              { label: 'Total Cash & Bank', val: '₹8,30,660.00', cls: 'text-success' },
+              { label: 'Customer Ledger Due', val: '₹31,65,715.00', cls: 'text-warning' },
+              { label: 'Supplier Ledger Due', val: '₹61,94,540.80', cls: 'text-error' }
+            ]
+          },
+          {
+            id: 'cust_ledger',
+            name: 'Customer Ledger',
+            title: 'Customer Accounts & Receivables Ledger',
+            headers: ['Customer Account', 'Debit Balance'],
+            rows: [
+              ['Hotel Marina Bay', '₹4,85,200.00'],
+              ['Sea Breeze Kitchen', '₹3,12,450.00'],
+              ['Coastal Spice Exports', '₹2,64,800.00'],
+              ['Annapoorna Catering', '₹1,48,900.00']
+            ],
+            kpis: [
+              { label: 'Total Debtors', val: '₹31,65,715.00', cls: 'text-warning' },
+              { label: 'Receipts Posted Today', val: '₹1,12,400.00', cls: 'text-success' },
+              { label: 'Pending Vouchers', val: '6 Vouchers', cls: 'text-primary' }
+            ]
+          },
+          {
+            id: 'sup_ledger',
+            name: 'Supplier Ledger',
+            title: 'Supplier Accounts & Payables Ledger',
+            headers: ['Supplier Account', 'Credit Balance'],
+            rows: [
+              ['Kasimedu Boat Owners Assoc.', '₹24,18,500.00'],
+              ['Rameswaram Fresh Catch', '₹18,40,200.00'],
+              ['Tuticorin Cold Chain Co.', '₹11,92,840.80'],
+              ['Nagapattinam Marine Traders', '₹7,43,000.00']
+            ],
+            kpis: [
+              { label: 'Total Creditors', val: '₹61,94,540.80', cls: 'text-error' },
+              { label: 'Payments Cleared (Dec)', val: '₹14,20,000.00', cls: 'text-success' },
+              { label: 'GST Input Credit', val: '₹18,420.00', cls: 'text-secondary' }
+            ]
+          },
+          {
+            id: 'daybook',
+            name: 'Cash & Bank Daybook',
+            title: 'Daily Cash, UPI & Bank Daybook',
+            headers: ['Voucher / Mode', 'Net Amount'],
+            rows: [
+              ['POS Cash Collections (Counter #01)', '+ ₹24,850.00'],
+              ['UPI & Bank Transfers Received', '+ ₹1,18,420.00'],
+              ['Ice & Cold-Storage Transport', '- ₹12,400.00'],
+              ['Supplier Advance (Kasimedu)', '- ₹45,000.00']
+            ],
+            kpis: [
+              { label: 'Opening Cash', val: '₹1,35,800.00', cls: 'text-primary' },
+              { label: 'Closing Cash', val: '₹1,48,250.00', cls: 'text-success' },
+              { label: 'Bank Receipts Today', val: '₹1,18,420.00', cls: 'text-secondary' }
+            ]
+          }
+        ]
+      },
+      sales: {
+        label: 'Sales (POS)',
+        subtitle: 'POS-focused reports: Daily Counter Sales, Shift Cash & UPI Register, Top Selling Seafood, and Customer Dues Collected.',
+        notice: 'Sales role view: showing POS & counter sales reports only. Accounting ledgers and Profit & Loss are restricted.',
+        reports: [
+          {
+            id: 'pos_daily',
+            name: 'Daily POS Sales',
+            title: 'Today’s POS Counter Sales (14 Dec 2026)',
+            headers: ['Payment Mode', 'Bills', 'Total Collected'],
+            rows: [
+              ['Cash Counter Sales', '9 Bills', '₹24,850.00'],
+              ['UPI & QR Payments', '6 Bills', '₹31,420.00'],
+              ['Credit Billed to Hotels', '3 Bills', '₹14,200.00'],
+              ['Total POS Turnover', '18 Bills', '₹70,470.00']
+            ],
+            kpis: [
+              { label: 'POS Bills Today', val: '18 Bills', cls: 'text-primary' },
+              { label: 'Cash + UPI Collected', val: '₹56,270.00', cls: 'text-success' },
+              { label: 'Average Bill Value', val: '₹3,915.00', cls: 'text-secondary' }
+            ]
+          },
+          {
+            id: 'top_items',
+            name: 'Top Seafood Items',
+            title: 'Top Selling Seafood at POS Today',
+            headers: ['Seafood Item', 'Qty Sold', 'Sales Value'],
+            rows: [
+              ['Vanjaram (Seer Fish)', '24.50 kg', '₹24,010.00'],
+              ['Tiger Prawns (Large)', '18.00 kg', '₹15,120.00'],
+              ['White Pomfret', '14.50 kg', '₹11,020.00'],
+              ['Live Mud Crab', '9.00 kg', '₹10,350.00']
+            ],
+            kpis: [
+              { label: 'Total Weight Billed', val: '82.50 kg', cls: 'text-primary' },
+              { label: 'Top Category', val: 'Seer & Pomfret', cls: 'text-secondary' },
+              { label: 'Hold Bills Active', val: '1 Bill', cls: 'text-warning' }
+            ]
+          },
+          {
+            id: 'shift_dues',
+            name: 'Shift Dues Collected',
+            title: 'Customer Credit Dues Collected at Counter',
+            headers: ['Customer', 'Mode', 'Amount'],
+            rows: [
+              ['Hotel Marina Bay', 'UPI', '₹15,000.00'],
+              ['Annapoorna Catering', 'Cash', '₹8,500.00'],
+              ['Sea Breeze Kitchen', 'UPI', '₹6,200.00']
+            ],
+            kpis: [
+              { label: 'Dues Collected Today', val: '₹29,700.00', cls: 'text-success' },
+              { label: 'Receipt Vouchers', val: '3 Receipts', cls: 'text-primary' },
+              { label: 'Shift Cashier', val: 'Ramesh Counter', cls: 'text-secondary' }
+            ]
+          }
+        ]
+      }
+    };
+
+    let currentRole = 'super_admin';
+    let currentReportIdx = 0;
+
+    function switchRole(role) {
+      currentRole = ROLE_DATA[role] ? role : 'super_admin';
+      currentReportIdx = 0;
+      const data = ROLE_DATA[currentRole];
+
+      document.querySelectorAll('.role-tab').forEach(btn => {
+        const active = btn.dataset.role === currentRole;
+        btn.classList.toggle('bg-primary', active);
+        btn.classList.toggle('text-on-primary', active);
+        btn.classList.toggle('text-on-surface-variant', !active);
+      });
+
+      document.getElementById('role-subtitle').textContent = data.subtitle;
+      const notice = document.getElementById('role-notice');
+      if (data.notice) {
+        notice.hidden = false;
+        document.getElementById('role-notice-text').textContent = data.notice;
+      } else {
+        notice.hidden = true;
+      }
+
+      renderPills();
+      renderReport();
+    }
+
+    function renderPills() {
+      const data = ROLE_DATA[currentRole];
+      const container = document.getElementById('report-pills');
+      container.innerHTML = data.reports.map((r, idx) => `
+        <button type="button" onclick="selectReport(${idx})" class="rep-btn px-3.5 py-1.5 rounded-full font-label text-label-md shrink-0 ${idx === currentReportIdx ? 'bg-secondary text-on-secondary' : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant'}">${r.name}</button>
+      `).join('');
+    }
+
+    function selectReport(idx) {
+      currentReportIdx = idx;
+      renderPills();
+      renderReport();
+      showToast('Loaded ' + ROLE_DATA[currentRole].reports[idx].name + ' (' + ROLE_DATA[currentRole].label + ')');
+    }
+
+    function renderReport() {
+      const data = ROLE_DATA[currentRole];
+      const rep = data.reports[currentReportIdx];
+      document.getElementById('rep-title').textContent = rep.title;
+      document.getElementById('rep-badge').textContent = data.label;
+
+      document.getElementById('rep-thead').innerHTML = rep.headers.map((h, i) => `
+        <th class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant uppercase ${i === rep.headers.length - 1 ? 'text-right' : ''}">${h}</th>
+      `).join('');
+
+      document.getElementById('rep-tbody').innerHTML = rep.rows.map((row, rIdx) => {
+        const isLastSummary = rIdx === rep.rows.length - 1 && (rep.id === 'pnl' || rep.id === 'pos_daily');
+        return `<tr class="${isLastSummary ? 'bg-surface-container-low font-semibold' : ''}">` +
+          row.map((cell, cIdx) => `<td class="px-gutter-md py-3 font-body text-body-md text-on-surface ${cIdx === row.length - 1 ? 'text-right font-mono text-mono-md tabular-nums' : ''}">${cell}</td>`).join('') +
+        `</tr>`;
+      }).join('');
+
+      document.getElementById('rep-summary-card').innerHTML = `
+        <h2 class="font-headline text-title-lg text-primary">${data.label} Snapshot</h2>
+        ${rep.kpis.map(k => `
+          <div class="p-3 rounded bg-surface-container-low">
+            <p class="font-label text-label-md text-on-surface-variant">${k.label}</p>
+            <p class="font-headline text-headline-md ${k.cls} tabular-nums">${k.val}</p>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function toggleSidebar() {
+      const aside = document.getElementById('erp-sidebar');
+      const collapsed = aside.classList.contains('w-[264px]');
+      aside.classList.toggle('w-[264px]', !collapsed);
+      aside.classList.toggle('w-[76px]', collapsed);
+      aside.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.hidden = false;
+      setTimeout(() => { t.hidden = true; }, 2800);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    switchRole(params.get('role') || 'super_admin');
+  </script>
+
+
+</body></html>
