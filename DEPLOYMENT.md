@@ -428,7 +428,8 @@ REFRESH_TOKEN_SECRET=your-32-plus-character-secret
 
 # Optional: Admin seeding
 SEED_ADMIN_EMAIL=admin@example.com
-SEED_ADMIN_PASSWORD=ChangeMe123!
+SEED_ADMIN_USERNAME=<your-admin-username>
+SEED_ADMIN_PASSWORD=<strong-unique-password>
 ```
 
 ### Frontend (Build-time)
