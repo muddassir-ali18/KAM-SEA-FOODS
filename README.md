@@ -67,12 +67,20 @@ A comprehensive billing and invoicing system built with MERN stack (MongoDB, Exp
    npm run seed
    ```
 
-### Default Credentials
+### Seed Credentials
 
-- **Admin**: Username: `KAM`, Password: `Kamali@123`
-- **Accountant**: Username: `accountant`, Password: `Accountant@123`
+Set strong, unique seed credentials in `backend/.env` before running the seed scripts:
 
-⚠️ **Change these passwords immediately in production!**
+```env
+SEED_ADMIN_USERNAME=<your-admin-username>
+SEED_ADMIN_EMAIL=<your-admin-email>
+SEED_ADMIN_PASSWORD=<strong-unique-password>
+SEED_ACCOUNTANT_USERNAME=<your-accountant-username>
+SEED_ACCOUNTANT_EMAIL=<your-accountant-email>
+SEED_ACCOUNTANT_PASSWORD=<strong-unique-password>
+```
+
+Never commit real passwords or reuse example values in production. If any previously published/default password was ever used on a live system, rotate it immediately.
 
 ## Deployment
 
